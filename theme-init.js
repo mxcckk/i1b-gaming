@@ -1,15 +1,15 @@
+/* Spouští se v <head> PŘED vykreslením stránky, aby neproblikl špatný režim.
+   Načte uložený režim (light/dark) a stav animací (on/off). */
 (function () {
   var root = document.documentElement;
-  var theme = 'light';
+  var theme = 'light';   /* ← výchozí režim. Pro automatiku podle systému: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' */
   var anim = true;
-  var zoom = '1';
   try {
-    theme = localStorage.getItem('siteTheme') || localStorage.getItem('theme') || theme;
+    theme = localStorage.getItem('theme') || theme;
     anim = localStorage.getItem('anim') !== 'off';
-    zoom = localStorage.getItem('siteZoom') || '1';
   } catch (e) {}
   root.setAttribute('data-theme', theme);
-  root.style.setProperty('--zoom-level', zoom);
   if (anim) root.classList.add('anim-on');
+  /* Pojistka: kdyby se script.js nenačetl, obsah se nikdy nezůstane skrytý */
   setTimeout(function () { if (!window.__i1bReady) root.classList.remove('anim-on'); }, 3000);
 })();

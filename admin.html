@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- IKONA WEBU: favicon (záložka prohlížeče) + apple-touch-icon (iOS) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#5e5ce6">
+  <!-- FONT: Plus Jakarta Sans z Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <title data-i18n="title.admin">Admin Panel – i1b-gaming</title>
+</head>
+<body data-protected data-admin-page>
+  <header class="nav">
+    <div class="nav-inner">
+      <!-- LOGO I1G: klik = FNAF 1 „honk“ (Web Audio API, viz script.js → honk()) -->
+      <a class="nav-logo" href="dashboard.html" data-honk aria-label="i1b-gaming – domů" data-i18n-attr="aria-label:nav.home"><img src="i1g-logo.png" alt="I1G" width="30" height="30"><span class="nav-logo-text">i1b-gaming</span></a>
+      <ul class="nav-links">
+        <li><a href="dashboard.html" data-i18n="nav.overview">Přehled</a></li>
+        <li><a href="dashboard.html#novinky" data-i18n="nav.news">Novinky</a></li>
+        <li><a href="dashboard.html#kontakt" data-i18n="nav.contact">Kontakt</a></li>
+      </ul>
+      <div class="nav-actions">
+        <a class="pill admin-pill admin-only" href="admin.html" aria-current="page" title="Admin Panel" data-i18n-attr="title:nav.admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span class="label">Admin</span></a>
+        <button class="pill anim-pill" id="animToggle" type="button" aria-pressed="true" title="Zapnout / vypnout animace" data-i18n-attr="title:nav.animTitle"><span class="label" data-i18n="nav.anim">Animace:</span><span class="state">ON</span></button>
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Přepnout režim" title="Světlý / tmavý režim" data-i18n-attr="title:nav.themeTitle">
+          <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <a class="icon-btn" href="settings.html" aria-label="Nastavení" title="Nastavení" data-i18n-attr="aria-label:nav.settings;title:nav.settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+        <button class="btn btn-small" id="logout" type="button" data-i18n="nav.logout">Odhlásit se</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-head" data-stagger>
+      <h1 data-reveal data-i18n="admin.h1">Admin Panel</h1>
+      <p data-reveal data-i18n="admin.lead">Správa novinek, projektů a událostí v panelu „Právě probíhá“ a seznamu účtů.</p>
+    </section>
+
+    <section class="section" style="padding-top:32px">
+      <p class="notice" data-reveal data-i18n="admin.notice">Změny se ukládají jen do tohoto prohlížeče (localStorage). Ostatní návštěvníci uvidí výchozí položky z kódu (DEFAULT_FEED v script.js).</p>
+      <div class="admin-grid">
+
+        <div class="panel" data-reveal>
+          <h2 data-i18n="admin.feedTitle">Novinky, projekty a události</h2>
+          <p class="panel-sub" data-i18n="admin.feedSub">Událost, turnaj nebo projekt se stavem „Probíhá“ / „Brzy“ se objeví v panelu „Právě probíhá“. Novinky a projekty také v kartě „Nejnovější“.</p>
+          <form id="feedForm">
+            <div class="form-grid">
+              <label class="lbl"><span data-i18n="admin.kind">Typ</span>
+                <select class="sel" id="afKind">
+                  <option value="event" data-i18n="kind.event">Událost</option>
+                  <option value="tournament" data-i18n="kind.tournament">Turnaj</option>
+                  <option value="project" data-i18n="kind.project">Projekt</option>
+                  <option value="news" data-i18n="kind.news">Novinka</option>
+                </select></label>
+              <label class="lbl"><span data-i18n="admin.status">Stav</span>
+                <select class="sel" id="afStatus">
+                  <option value="live" data-i18n="status.live">Probíhá</option>
+                  <option value="soon" data-i18n="status.soon">Brzy</option>
+                  <option value="ended" data-i18n="status.ended">Ukončeno</option>
+                </select></label>
+              <div class="field"><input type="text" id="afTitle" placeholder=" " required><label for="afTitle" data-i18n="admin.titleCs">Nadpis (česky)</label></div>
+              <div class="field"><input type="text" id="afTitleEn" placeholder=" "><label for="afTitleEn" data-i18n="admin.titleEn">Nadpis (anglicky, volitelné)</label></div>
+              <div class="field"><input type="text" id="afDesc" placeholder=" "><label for="afDesc" data-i18n="admin.descCs">Popis (česky)</label></div>
+              <div class="field"><input type="text" id="afDescEn" placeholder=" "><label for="afDescEn" data-i18n="admin.descEn">Popis (anglicky, volitelné)</label></div>
+              <div class="full"><button class="btn" type="submit" data-i18n="admin.add">Přidat</button></div>
+            </div>
+          </form>
+          <h3 class="sub-h" data-i18n="admin.current">Aktuální položky</h3>
+          <div class="rows" id="feedList"></div>
+          <p style="margin:14px 0 0"><button class="btn btn-small btn-secondary" id="feedRestore" type="button" style="display:none" data-i18n="admin.restore">Obnovit skryté výchozí položky</button></p>
+        </div>
+
+        <div class="panel" data-reveal>
+          <h2 data-i18n="admin.usersTitle">Účty a role</h2>
+          <p class="panel-sub" data-i18n="admin.usersSub">Změň roli účtu mezi admin a user, nebo přidej nový záznam. Roli admin vidí v rozhraní Admin Panel.</p>
+          <div class="rows" id="userList"></div>
+          <h3 class="sub-h" data-i18n="admin.newUser">Přidat účet</h3>
+          <form id="userForm">
+            <div class="form-grid">
+              <div class="field"><input type="text" id="auName" placeholder=" " autocomplete="off" required><label for="auName" data-i18n="admin.uName">Jméno</label></div>
+              <div class="field"><input type="text" id="auEmail" placeholder=" " autocomplete="off" required><label for="auEmail">E-mail</label></div>
+              <div class="field"><input type="password" id="auPass" placeholder=" " autocomplete="new-password" required><label for="auPass" data-i18n="admin.uPass">Heslo</label></div>
+              <label class="lbl"><span data-i18n="admin.role">Role</span>
+                <select class="sel" id="auRole"><option value="user">user</option><option value="admin">admin</option></select></label>
+              <div class="full"><button class="btn" type="submit" data-i18n="admin.addUser">Přidat účet</button></div>
+            </div>
+          </form>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- PATIČKA: uprav poznámku a odkazy -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <p class="footer-note" data-i18n="foot.note">Zde doplňte krátkou poznámku nebo upozornění k projektu.</p>
+      <div class="footer-bottom">
+        <span>© 2026 .mxcck &amp; <a class="collab-link" href="collaborators.html">other collaborators</a></span>
+        <nav class="footer-links">
+          <a href="#" data-i18n="foot.privacy">Ochrana soukromí</a>
+          <a href="#" data-i18n="foot.terms">Podmínky</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="i18n.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

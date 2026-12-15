@@ -1,46 +1,277 @@
 /* =========================================================
-   i1b-gaming – společný skript (dashboard + collaborators)
-   Obsahuje: ochranu stránky + role, dark/light "sploosh",
-   přepínač animací, scroll reveal, kopírování kontaktu.
+   i1b-gaming – společný skript (všechny stránky)
+   Obsahuje: konfiguraci Firebase, účty a role, překlady,
+   dark/light + motivy + měřítko, panel „Právě probíhá“,
+   Admin Panel, Nastavení, zvuk loga (Web Audio), animace.
    ========================================================= */
+
+/* #########################################################
+   ##  FIREBASE AUTHENTICATION  –  ZAPNUTÍ (2 ÚPRAVY)     ##
+   ##  1) Do firebaseConfig vlož své údaje z Firebase     ##
+   ##     Console (Project settings → Your apps → Web).   ##
+   ##  2) FIREBASE_ENABLED přepni na true.                ##
+   ##  Dokud je false, funguje původní přihlášení         ##
+   ##  (účty v DEFAULT_USERS níže / Admin Panel).         ##
+   ######################################################### */
+var FIREBASE_ENABLED = false;   /* ← KROK 2: změň na true */
+
+var firebaseConfig = {          /* ← KROK 1: nahraď celý tento objekt svým z Firebase Console */
+  apiKey: "VLOZ_API_KEY",
+  authDomain: "VLOZ_PROJECT_ID.firebaseapp.com",
+  projectId: "VLOZ_PROJECT_ID",
+  storageBucket: "VLOZ_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "VLOZ_SENDER_ID",
+  appId: "VLOZ_APP_ID"
+};
+
+/* E-maily, které po přihlášení přes Firebase dostanou roli admin (ostatní = user) */
+var FIREBASE_ADMIN_EMAILS = ["VLOZ_SVUJ_ADMIN_EMAIL@domena.cz"];
+
+var FIREBASE_SDK_VERSION = "10.14.1";
+
+/* =========================================================
+   VÝCHOZÍ DATA (vidí je všichni návštěvníci)
+   ========================================================= */
+/* Účty pro původní (lokální) přihlášení. Admin Panel může seznam měnit – ukládá se do localStorage. */
+var DEFAULT_USERS = [
+  { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
+  { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  }
+];
+
+/* Výchozí položky panelu „Právě probíhá“ a karty „Nejnovější“.
+   kind: news | project | event | tournament      status: live | soon | ended
+   Uprav nebo smaž podle potřeby. Položky přidané v Admin Panelu se přidají nad ně. */
+var DEFAULT_FEED = [
+  { id: "d1", kind: "event", status: "live", ts: 4,
+    title: "Herní večer", titleEn: "Game night",
+    desc: "Každý pátek od 20:00 na Discordu.", descEn: "Every Friday from 8 PM on Discord." },
+  { id: "d2", kind: "tournament", status: "soon", ts: 3,
+    title: "Komunitní turnaj", titleEn: "Community tournament",
+    desc: "Registrace brzy – sleduj novinky.", descEn: "Registration opens soon – stay tuned." },
+  { id: "d3", kind: "project", status: "live", ts: 2,
+    title: "Vývoj webu i1b-gaming", titleEn: "i1b-gaming website development",
+    desc: "Motivy, nastavení a Admin Panel jsou venku.", descEn: "Themes, settings and the Admin Panel are live." },
+  { id: "d4", kind: "news", status: "live", ts: 1,
+    title: "Nové logo I1G", titleEn: "New I1G logo",
+    desc: "Klikni na logo v liště a poslechni si to.", descEn: "Click the logo in the top bar and have a listen." }
+];
+
 (function () {
   'use strict';
   var root = document.documentElement;
+  var body = document.body;
+
+  /* ---------- Pomocné funkce ---------- */
   function store(key, val) {
     try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) {}
     return null;
   }
+  function readJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function lang() { return root.getAttribute('lang') === 'en' ? 'en' : 'cs'; }
+  function L(cs, en) { return lang() === 'en' ? en : cs; }
+  function uid() { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-  /* ---------- 1) Přihlášený uživatel, role, odhlášení ---------- */
-  var user = null;
-  try { user = JSON.parse(localStorage.getItem('currentUser') || 'null'); } catch (e) {}
+  var toast = document.getElementById('toast'), toastTimer;
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  }
 
-  if (document.body.hasAttribute('data-protected') && !user) {
+  /* ---------- 0) Překlady CZ / EN (slovník je v i18n.js) ---------- */
+  var i18nCache = new WeakMap();   /* pamatuje si původní české texty */
+  function dict() { return (window.I1B_I18N && window.I1B_I18N.en) || {}; }
+  function applyI18n() {
+    var en = lang() === 'en', d = dict();
+    document.querySelectorAll('[data-i18n]').forEach(function (n) {
+      var c = i18nCache.get(n) || {};
+      if (c.text === undefined) { c.text = n.textContent; i18nCache.set(n, c); }
+      var key = n.getAttribute('data-i18n');
+      n.textContent = (en && d[key] !== undefined) ? d[key] : c.text;
+    });
+    document.querySelectorAll('[data-i18n-attr]').forEach(function (n) {
+      var c = i18nCache.get(n) || {}; c.attrs = c.attrs || {}; i18nCache.set(n, c);
+      n.getAttribute('data-i18n-attr').split(';').forEach(function (pair) {
+        var p = pair.split(':'); var attr = p[0].trim(), key = (p[1] || '').trim();
+        if (!attr || !key) return;
+        if (c.attrs[attr] === undefined) c.attrs[attr] = n.getAttribute(attr);
+        n.setAttribute(attr, (en && d[key] !== undefined) ? d[key] : c.attrs[attr]);
+      });
+    });
+  }
+
+  /* ---------- 1) Účty a role (lokální fallback) ---------- */
+  function getUsers() {
+    var u = readJSON('i1b_users', null);
+    return (u && u.length) ? u : JSON.parse(JSON.stringify(DEFAULT_USERS));
+  }
+  function saveUsers(list) { writeJSON('i1b_users', list); }
+
+  function localLogin(id, pass) {
+    var zadane = String(id || '').trim().toLowerCase();
+    var nalezen = getUsers().filter(function (u) {
+      return (u.jmeno.toLowerCase() === zadane || u.email.toLowerCase() === zadane) && u.heslo === pass;
+    })[0];
+    if (!nalezen) return Promise.reject({ code: 'local/bad-credentials' });
+    return Promise.resolve({ jmeno: nalezen.jmeno, email: nalezen.email, role: nalezen.role });
+  }
+
+  /* ---------- 1b) Firebase Authentication (SDK v10, modulárně, načítá se jen když je zapnuto) ---------- */
+  function fbReady() {
+    return FIREBASE_ENABLED === true && String(firebaseConfig.apiKey).indexOf('VLOZ') === -1;
+  }
+  var fbPromise = null;
+  function fbLoad() {
+    if (!fbPromise) {
+      var base = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
+      fbPromise = Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]).then(function (m) {
+        var app = m[0].initializeApp(firebaseConfig);
+        return { auth: m[1].getAuth(app), a: m[1] };
+      });
+    }
+    return fbPromise;
+  }
+  function fbUser(u) {
+    var email = u.email || '';
+    var admin = FIREBASE_ADMIN_EMAILS.some(function (e) { return String(e).toLowerCase() === email.toLowerCase(); });
+    return { jmeno: u.displayName || email.split('@')[0], email: email, role: admin ? 'admin' : 'user' };
+  }
+  function authErrorText(err) {
+    var c = (err && err.code) || '';
+    if (c === 'local/bad-credentials' || c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found')
+      return L('Nesprávné jméno nebo heslo.', 'Incorrect name or password.');
+    if (c === 'auth/invalid-email') return L('Zadej platný e-mail.', 'Please enter a valid e-mail.');
+    if (c === 'auth/email-already-in-use') return L('Tento e-mail už je zaregistrovaný.', 'This e-mail is already registered.');
+    if (c === 'auth/weak-password') return L('Heslo musí mít alespoň 6 znaků.', 'The password must be at least 6 characters.');
+    if (c === 'auth/too-many-requests') return L('Příliš mnoho pokusů, zkus to později.', 'Too many attempts, try again later.');
+    if (c === 'auth/network-request-failed') return L('Chyba sítě, zkontroluj připojení.', 'Network error, check your connection.');
+    return L('Přihlášení se nepodařilo.', 'Sign-in failed.') + (c ? ' (' + c + ')' : '');
+  }
+
+  var auth = {
+    firebase: fbReady,
+    errorText: authErrorText,
+    /* přihlášení: Firebase (pokud zapnuto) jinak původní lokální účty */
+    login: function (id, pass) {
+      if (!fbReady()) return localLogin(id, pass);
+      return fbLoad().then(function (f) { return f.a.signInWithEmailAndPassword(f.auth, String(id).trim(), pass); })
+        .then(function (cred) { return fbUser(cred.user); });
+    },
+    /* registrace: pouze Firebase (bez něj registrace jen odešle e-mail správci přes FormSubmit) */
+    register: function (name, nick, email, pass) {
+      return fbLoad().then(function (f) {
+        return f.a.createUserWithEmailAndPassword(f.auth, String(email).trim(), pass).then(function (cred) {
+          return f.a.updateProfile(cred.user, { displayName: nick || name }).then(function () { return fbUser(cred.user); });
+        });
+      });
+    },
+    logout: function () {
+      if (!fbReady()) return Promise.resolve();
+      return fbLoad().then(function (f) { return f.a.signOut(f.auth); }).catch(function () {});
+    },
+    saveSession: function (u) { writeJSON('currentUser', { jmeno: u.jmeno, email: u.email, role: u.role }); }
+  };
+
+  /* ---------- 1c) Přihlášený uživatel, ochrana stránek, role ---------- */
+  var user = readJSON('currentUser', null);
+
+  if (body.hasAttribute('data-protected') && !user) {
     window.location.replace('index.html');
     return;
   }
-  if (user && user.role !== 'admin') {
-    document.querySelectorAll('.admin-only').forEach(function (el) { el.style.display = 'none'; });
+  /* Synchronizace role s lokálním seznamem účtů (admin ji mohl změnit) */
+  if (user && !fbReady()) {
+    var rec = getUsers().filter(function (u) { return String(u.email).toLowerCase() === String(user.email).toLowerCase(); })[0];
+    if (rec && rec.role !== user.role) { user.role = rec.role; writeJSON('currentUser', user); }
   }
-  var greeting = document.getElementById('greeting');
-  if (greeting && user && user.jmeno) greeting.textContent = 'Vítej zpět, ' + user.jmeno + '.';
+  root.classList.toggle('is-admin', !!(user && user.role === 'admin'));
+
+  /* Admin Panel: běžný uživatel se vrací na dashboard */
+  if (body.hasAttribute('data-admin-page') && !(user && user.role === 'admin')) {
+    window.location.replace('dashboard.html');
+    return;
+  }
 
   var logout = document.getElementById('logout');
   if (logout) logout.addEventListener('click', function () {
-    try { localStorage.removeItem('currentUser'); localStorage.removeItem('i1b_email'); } catch (e) {}
-    window.location.href = 'index.html';
+    auth.logout().then(function () {
+      try { localStorage.removeItem('currentUser'); localStorage.removeItem('i1b_email'); } catch (e) {}
+      window.location.href = 'index.html';
+    });
   });
 
-  /* ---------- 2) Dark / Light mód se "sploosh" animací ---------- */
+  /* ---------- 2) Zvuk loga: FNAF 1 „honk“ přes Web Audio API (bez MP3) ---------- */
+  var audioCtx = null;
+  function honk() {
+    if (store('sound') === 'off') return false;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var t = audioCtx.currentTime;
+
+      var master = audioCtx.createGain();           /* obálka hlasitosti: rychlý nástup, krátké „trouby“ */
+      master.gain.setValueAtTime(0.0001, t);
+      master.gain.exponentialRampToValueAtTime(0.55, t + 0.012);
+      master.gain.setValueAtTime(0.55, t + 0.1);
+      master.gain.exponentialRampToValueAtTime(0.0001, t + 0.21);
+
+      var lp = audioCtx.createBiquadFilter();       /* změkčí hranatý tón na gumový pískací „boop“ */
+      lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 3;
+
+      [['square', 1], ['sawtooth', 1.007], ['triangle', 2]].forEach(function (cfg, i) {
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = cfg[0];
+        o.frequency.setValueAtTime(300 * cfg[1], t);                    /* vzestupný „pískací“ nájezd */
+        o.frequency.exponentialRampToValueAtTime(610 * cfg[1], t + 0.045);
+        o.frequency.linearRampToValueAtTime(560 * cfg[1], t + 0.21);
+        g.gain.value = i === 2 ? 0.18 : 0.5;
+        o.connect(g); g.connect(lp);
+        o.start(t); o.stop(t + 0.25);
+      });
+      lp.connect(master); master.connect(audioCtx.destination);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  document.querySelectorAll('[data-honk]').forEach(function (n) {
+    n.addEventListener('click', function (e) {
+      var played = honk();
+      var href = n.tagName === 'A' ? n.getAttribute('href') : null;
+      if (!href || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      var here = /dashboard\.html$/.test(location.pathname) && href === 'dashboard.html';
+      if (here) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      if (played) { e.preventDefault(); setTimeout(function () { window.location.href = href; }, 260); }   /* nechá zvuk doznít */
+    });
+  });
+
+  /* ---------- 3) Dark / Light / Auto + sploosh animace ---------- */
   var themeBtn = document.getElementById('themeToggle');
   var BG = { light: '#ffffff', dark: '#000000' };
+  var darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-  function applyTheme(t) {
+  function applyTheme(t) {                       /* t = light | dark (vyhodnocený režim) */
     root.setAttribute('data-theme', t);
-    store('theme', t);
-    if (themeBtn) themeBtn.setAttribute('aria-label', t === 'dark' ? 'Přepnout na světlý režim' : 'Přepnout na tmavý režim');
+    if (themeBtn) themeBtn.setAttribute('aria-label', t === 'dark' ? L('Přepnout na světlý režim', 'Switch to light mode') : L('Přepnout na tmavý režim', 'Switch to dark mode'));
+  }
+  function setMode(mode) {                       /* mode = light | dark | auto */
+    store('theme', mode);
+    applyTheme(mode === 'auto' ? (darkMQ && darkMQ.matches ? 'dark' : 'light') : mode);
   }
   applyTheme(root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', function () {
+    if (store('theme') === 'auto') { applyTheme(darkMQ.matches ? 'dark' : 'light'); syncSettingsUI(); }
+  });
 
   if (themeBtn) themeBtn.addEventListener('click', function (e) {
     var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -51,48 +282,69 @@
     var from = 'circle(0px at ' + x + 'px ' + y + 'px)';
     var to = 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)';
     var opts = { duration: 750, easing: 'cubic-bezier(.16, 1, .3, 1)' };
+    function commit() { setMode(next); syncSettingsUI(); }
 
-    if (!root.classList.contains('anim-on')) { applyTheme(next); return; }
+    if (!root.classList.contains('anim-on')) { commit(); return; }
 
     if (document.startViewTransition) {
-      /* Moderní prohlížeče: View Transitions API */
-      var vt = document.startViewTransition(function () { applyTheme(next); });
+      var vt = document.startViewTransition(commit);
       vt.ready.then(function () {
         root.animate({ clipPath: [from, to] }, { duration: opts.duration, easing: opts.easing, pseudoElement: '::view-transition-new(root)' });
       }).catch(function () {});
     } else {
-      /* Fallback: kruhový clip-path překryv v barvě nového režimu */
       var ov = document.createElement('div');
       ov.className = 'sploosh';
       ov.style.background = BG[next];
       ov.style.clipPath = from;
       document.body.appendChild(ov);
       var a = ov.animate({ clipPath: [from, to] }, { duration: opts.duration, easing: opts.easing, fill: 'forwards' });
-      a.onfinish = function () { applyTheme(next); ov.remove(); };
+      a.onfinish = function () { commit(); ov.remove(); };
     }
   });
 
-  /* ---------- 3) Scroll animace + přepínač ON/OFF ---------- */
-  var items = [].slice.call(document.querySelectorAll('[data-reveal]'));
+  /* ---------- 4) Motivy, měřítko, kompaktní režim, zvuky, jazyk ---------- */
+  var PALETTES = ['default', 'neon', 'blurple', 'sunset', 'emerald'];
+  function setPalette(p) {
+    if (PALETTES.indexOf(p) === -1) p = 'default';
+    if (p === 'default') root.removeAttribute('data-palette'); else root.setAttribute('data-palette', p);
+    store('palette', p);
+  }
+  function setZoom(pct) {
+    pct = parseInt(pct, 10);
+    if ([90, 100, 110, 120].indexOf(pct) === -1) pct = 100;
+    root.style.setProperty('--zoom', String(pct / 100));
+    store('zoom', String(pct));
+  }
+  function setCompact(on) { root.classList.toggle('compact', on); store('compact', on ? 'on' : 'off'); }
+  function setSound(on) { store('sound', on ? 'on' : 'off'); if (on) honk(); }
+  function setLang(l) {
+    l = l === 'en' ? 'en' : 'cs';
+    store('lang', l); root.setAttribute('lang', l);
+    applyI18n(); refreshDynamic();
+    applyTheme(root.getAttribute('data-theme'));
+  }
 
-  /* Stagger: zpoždění podle pořadí uvnitř kontejneru [data-stagger] (max. 4 kroky) */
-  document.querySelectorAll('[data-stagger]').forEach(function (parent) {
-    [].slice.call(parent.children).filter(function (el) { return el.hasAttribute('data-reveal'); })
-      .forEach(function (el, i) { el.style.setProperty('--d', (i % 4) * 90 + 'ms'); });
-  });
-
+  /* ---------- 5) Scroll animace + přepínač ON/OFF ---------- */
+  var items = [];
   var io = null;
+  function collectReveal() {
+    items = [].slice.call(document.querySelectorAll('[data-reveal]'));
+    /* Stagger: zpoždění podle pořadí uvnitř kontejneru [data-stagger] (max. 4 kroky) */
+    document.querySelectorAll('[data-stagger]').forEach(function (parent) {
+      [].slice.call(parent.children).filter(function (n) { return n.hasAttribute('data-reveal'); })
+        .forEach(function (n, i) { n.style.setProperty('--d', (i % 4) * 90 + 'ms'); });
+    });
+  }
   function startObserving() {
-    if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('is-visible'); }); return; }
+    if (!('IntersectionObserver' in window)) { items.forEach(function (n) { n.classList.add('is-visible'); }); return; }
     if (io) io.disconnect();
     io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
         if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); }
       });
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-    items.forEach(function (el) { io.observe(el); });
+    items.forEach(function (n) { io.observe(n); });
   }
-
   var animBtn = document.getElementById('animToggle');
   function setAnim(on, save) {
     root.classList.toggle('anim-on', on);
@@ -101,19 +353,93 @@
       animBtn.setAttribute('aria-pressed', String(on));
       var st = animBtn.querySelector('.state'); if (st) st.textContent = on ? 'ON' : 'OFF';
     }
-    if (on) { items.forEach(function (el) { el.classList.remove('is-visible'); }); startObserving(); }
-    else { if (io) io.disconnect(); items.forEach(function (el) { el.classList.add('is-visible'); }); }
+    if (on) { items.forEach(function (n) { n.classList.remove('is-visible'); }); startObserving(); }
+    else { if (io) io.disconnect(); items.forEach(function (n) { n.classList.add('is-visible'); }); }
   }
-  setAnim(root.classList.contains('anim-on'), false);
-  if (animBtn) animBtn.addEventListener('click', function () { setAnim(!root.classList.contains('anim-on'), true); });
+  if (animBtn) animBtn.addEventListener('click', function () { setAnim(!root.classList.contains('anim-on'), true); syncSettingsUI(); });
 
-  /* ---------- 4) Kopírování kontaktu do schránky ---------- */
-  var toast = document.getElementById('toast'), toastTimer;
-  function showToast(msg) {
-    if (!toast) return;
-    toast.textContent = msg; toast.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+  /* ---------- 6) Feed novinek / událostí (panel „Právě probíhá“ + karta „Nejnovější“) ---------- */
+  var KIND = { news: ['Novinka', 'News'], project: ['Projekt', 'Project'], event: ['Událost', 'Event'], tournament: ['Turnaj', 'Tournament'] };
+  var STATUS = { live: ['Probíhá', 'Live'], soon: ['Brzy', 'Soon'], ended: ['Ukončeno', 'Ended'] };
+
+  function getFeed() {
+    var hidden = readJSON('i1b_feed_hidden', []);
+    var local = readJSON('i1b_feed', []);
+    return local.concat(DEFAULT_FEED).filter(function (i) { return hidden.indexOf(i.id) === -1; })
+      .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   }
+  function pick(item, f) { return (lang() === 'en' && item[f + 'En']) ? item[f + 'En'] : (item[f] || ''); }
+  function badge(cls, pair) { return el('span', 'badge ' + cls, L(pair[0], pair[1])); }
+
+  var heroNews = document.getElementById('heroNews');
+  function renderHero() {
+    if (!heroNews) return;
+    var list = getFeed().filter(function (i) { return i.kind === 'news' || i.kind === 'project'; }).slice(0, 3);
+    if (!list.length) return;                 /* nic dynamického → zůstanou statické ukázky v HTML */
+    heroNews.textContent = '';
+    list.forEach(function (i) {
+      var a = el('article', 'news-item');
+      a.setAttribute('data-reveal', '');
+      a.appendChild(el('span', 'badge ' + (i.kind === 'project' ? 'project' : 'new'), L(KIND[i.kind][0], KIND[i.kind][1])));
+      a.appendChild(el('h3', null, pick(i, 'title')));
+      if (pick(i, 'desc')) a.appendChild(el('p', null, pick(i, 'desc')));
+      heroNews.appendChild(a);
+    });
+  }
+
+  var drawer = document.getElementById('drawer'), drawerTab = document.getElementById('drawerTab');
+  var drawerOverlay = document.getElementById('drawerOverlay'), drawerList = document.getElementById('drawerList');
+  function renderDrawer() {
+    if (!drawerList) return;
+    var order = { live: 0, soon: 1 };
+    var list = getFeed().filter(function (i) { return i.kind !== 'news' && i.status !== 'ended'; })
+      .sort(function (a, b) { return (order[a.status] - order[b.status]) || ((b.ts || 0) - (a.ts || 0)); });
+    drawerList.textContent = '';
+    if (!list.length) drawerList.appendChild(el('p', 'drawer-empty', L('Právě teď se nic neděje.', 'Nothing is happening right now.')));
+    list.forEach(function (i) {
+      var a = el('article', 'drawer-item');
+      var b = el('div', 'badges');
+      b.appendChild(badge(i.status, STATUS[i.status] || STATUS.live));
+      b.appendChild(badge('kind', KIND[i.kind] || KIND.event));
+      a.appendChild(b);
+      a.appendChild(el('h3', null, pick(i, 'title')));
+      if (pick(i, 'desc')) a.appendChild(el('p', null, pick(i, 'desc')));
+      drawerList.appendChild(a);
+    });
+    if (drawerTab) drawerTab.classList.toggle('has-live', list.some(function (i) { return i.status === 'live'; }));
+  }
+
+  function setDrawer(open) {
+    if (!drawer) return;
+    drawer.classList.toggle('open', open);
+    drawerOverlay.classList.toggle('open', open);
+    drawerTab.setAttribute('aria-expanded', String(open));
+    drawer.setAttribute('aria-hidden', String(!open));
+    if ('inert' in drawer) drawer.inert = !open;
+    root.classList.toggle('drawer-open', open);
+    if (open) document.getElementById('drawerClose').focus(); else if (document.activeElement && drawer.contains(document.activeElement)) drawerTab.focus();
+  }
+  if (drawer) {
+    setDrawer(false);
+    drawerTab.addEventListener('click', function () { setDrawer(true); });
+    drawerOverlay.addEventListener('click', function () { setDrawer(false); });
+    document.getElementById('drawerClose').addEventListener('click', function () { setDrawer(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false); });
+  }
+
+  var greeting = document.getElementById('greeting');
+  function renderGreeting() {
+    if (greeting && user && user.jmeno) greeting.textContent = L('Vítej zpět, ', 'Welcome back, ') + user.jmeno + '.';
+  }
+
+  /* Okamžité propsání změn z Admin Panelu otevřeného v jiné záložce */
+  window.addEventListener('storage', function (e) {
+    if (e.key && e.key.indexOf('i1b_feed') === 0) { renderDrawer(); }
+  });
+
+  function refreshDynamic() { renderGreeting(); renderHero(); renderDrawer(); if (window.__renderAdmin) window.__renderAdmin(); }
+
+  /* ---------- 7) Kopírování kontaktu do schránky ---------- */
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
     return new Promise(function (resolve, reject) {
@@ -126,10 +452,196 @@
   }
   document.querySelectorAll('[data-copy]').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      copyText(btn.getAttribute('data-copy')).then(function () { showToast('Zkopírováno do schránky'); })
-        .catch(function () { showToast('Kopírování se nepodařilo'); });
+      copyText(btn.getAttribute('data-copy')).then(function () { showToast(L('Zkopírováno do schránky', 'Copied to clipboard')); })
+        .catch(function () { showToast(L('Kopírování se nepodařilo', 'Copy failed')); });
     });
   });
 
+  /* ---------- 8) Stránka Nastavení ---------- */
+  var settingsPage = document.querySelector('[data-settings-page]');
+  function currentSetting(key) {
+    if (key === 'mode') return store('theme') || 'light';
+    if (key === 'palette') return store('palette') || 'default';
+    if (key === 'lang') return lang();
+    if (key === 'zoom') return String(parseInt(store('zoom'), 10) || 100);
+    if (key === 'anim') return root.classList.contains('anim-on');
+    if (key === 'compact') return root.classList.contains('compact');
+    if (key === 'sound') return store('sound') !== 'off';
+    return null;
+  }
+  function syncSettingsUI() {
+    if (!settingsPage) return;
+    document.querySelectorAll('[data-setting]').forEach(function (g) {
+      var key = g.getAttribute('data-setting'), cur = currentSetting(key);
+      if (g.classList.contains('switch')) { g.setAttribute('aria-checked', String(!!cur)); return; }
+      g.querySelectorAll('[role="radio"]').forEach(function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-value') === String(cur))); });
+    });
+  }
+  function applySetting(key, val) {
+    if (key === 'mode') setMode(val);
+    else if (key === 'palette') setPalette(val);
+    else if (key === 'lang') setLang(val);
+    else if (key === 'zoom') setZoom(val);
+    else if (key === 'anim') setAnim(val, true);
+    else if (key === 'compact') setCompact(val);
+    else if (key === 'sound') setSound(val);
+    syncSettingsUI();
+    showToast(L('Uloženo', 'Saved'));
+  }
+  if (settingsPage) {
+    document.querySelectorAll('[data-setting]').forEach(function (g) {
+      var key = g.getAttribute('data-setting');
+      if (g.classList.contains('switch')) {
+        g.addEventListener('click', function () { applySetting(key, !currentSetting(key)); });
+      } else {
+        g.querySelectorAll('[role="radio"]').forEach(function (b) {
+          b.addEventListener('click', function () { applySetting(key, b.getAttribute('data-value')); });
+        });
+      }
+    });
+    var who = document.getElementById('whoami');
+    if (who && user) who.textContent = user.jmeno + ' · ' + (user.role === 'admin' ? 'admin' : 'user');
+
+    var resetBtn = document.getElementById('resetSettings'), resetTimer;
+    resetBtn.addEventListener('click', function () {
+      if (!resetBtn.getAttribute('data-armed')) {                       /* první klik = potvrzení */
+        resetBtn.setAttribute('data-armed', '1');
+        resetBtn.textContent = L('Klikni znovu pro potvrzení', 'Click again to confirm');
+        resetTimer = setTimeout(function () { resetBtn.removeAttribute('data-armed'); resetBtn.textContent = L('Obnovit výchozí', 'Reset to defaults'); }, 3500);
+        return;
+      }
+      clearTimeout(resetTimer);
+      ['theme', 'palette', 'zoom', 'compact', 'anim', 'sound', 'lang'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+      setMode('light'); setPalette('default'); setZoom(100); setCompact(false); setAnim(true, false); store('sound', 'on'); setLang('cs');
+      resetBtn.removeAttribute('data-armed'); resetBtn.textContent = L('Obnovit výchozí', 'Reset to defaults');
+      syncSettingsUI(); showToast(L('Nastavení obnoveno', 'Settings restored'));
+    });
+    syncSettingsUI();
+  }
+
+  /* ---------- 9) Admin Panel ---------- */
+  if (body.hasAttribute('data-admin-page')) {
+    var $ = function (id) { return document.getElementById(id); };
+
+    var renderFeedAdmin = function () {
+      var box = $('feedList'); box.textContent = '';
+      var hidden = readJSON('i1b_feed_hidden', []);
+      var local = readJSON('i1b_feed', []);
+      var all = getFeed();
+      if (!all.length) box.appendChild(el('p', 'empty', L('Zatím žádné položky.', 'No items yet.')));
+      all.forEach(function (i) {
+        var isLocal = local.some(function (l) { return l.id === i.id; });
+        var row = el('div', 'arow');
+        var main = el('div', 'arow-main');
+        var b = el('div', 'badges');
+        b.appendChild(badge('kind', KIND[i.kind] || KIND.event));
+        b.appendChild(badge(i.status, STATUS[i.status] || STATUS.live));
+        if (!isLocal) b.appendChild(el('span', 'badge ended', L('výchozí (v kódu)', 'default (in code)')));
+        main.appendChild(b);
+        main.appendChild(el('h4', null, i.title));
+        if (i.desc) main.appendChild(el('p', null, i.desc));
+        row.appendChild(main);
+
+        var tools = el('div', 'arow-tools');
+        if (isLocal) {                                                   /* stav jde měnit jen u vlastních položek */
+          var sel = el('select', 'sel sel-s');
+          sel.setAttribute('aria-label', L('Stav', 'Status'));
+          Object.keys(STATUS).forEach(function (k) {
+            var o = el('option', null, L(STATUS[k][0], STATUS[k][1])); o.value = k; if (k === i.status) o.selected = true; sel.appendChild(o);
+          });
+          sel.addEventListener('change', function () {
+            var arr = readJSON('i1b_feed', []);
+            arr.forEach(function (x) { if (x.id === i.id) x.status = sel.value; });
+            writeJSON('i1b_feed', arr); renderFeedAdmin(); showToast(L('Uloženo', 'Saved'));
+          });
+          tools.appendChild(sel);
+        }
+        var del = el('button', 'btn btn-small btn-danger', isLocal ? L('Smazat', 'Delete') : L('Skrýt', 'Hide'));
+        del.type = 'button';
+        del.addEventListener('click', function () {
+          if (isLocal) writeJSON('i1b_feed', readJSON('i1b_feed', []).filter(function (x) { return x.id !== i.id; }));
+          else { hidden.push(i.id); writeJSON('i1b_feed_hidden', hidden); }
+          renderFeedAdmin(); showToast(L('Odstraněno', 'Removed'));
+        });
+        tools.appendChild(del);
+        row.appendChild(tools);
+        box.appendChild(row);
+      });
+      var restore = $('feedRestore');
+      if (restore) restore.style.display = readJSON('i1b_feed_hidden', []).length ? '' : 'none';
+    };
+
+    $('feedForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var title = $('afTitle').value.trim();
+      if (!title) { $('afTitle').focus(); return; }
+      var arr = readJSON('i1b_feed', []);
+      arr.push({
+        id: uid(), ts: Date.now(), kind: $('afKind').value, status: $('afStatus').value,
+        title: title, titleEn: $('afTitleEn').value.trim(),
+        desc: $('afDesc').value.trim(), descEn: $('afDescEn').value.trim()
+      });
+      writeJSON('i1b_feed', arr);
+      e.target.reset(); renderFeedAdmin();
+      showToast(L('Přidáno – hned je vidět na dashboardu', 'Added – visible on the dashboard right away'));
+    });
+    $('feedRestore').addEventListener('click', function () { writeJSON('i1b_feed_hidden', []); renderFeedAdmin(); });
+
+    var renderUsersAdmin = function () {
+      var box = $('userList'); box.textContent = '';
+      var users = getUsers();
+      users.forEach(function (u, idx) {
+        var me = user && String(u.email).toLowerCase() === String(user.email).toLowerCase();
+        var row = el('div', 'arow');
+        var main = el('div', 'arow-main');
+        main.appendChild(el('h4', null, u.jmeno + (me ? L(' (ty)', ' (you)') : '')));
+        main.appendChild(el('p', null, u.email));
+        row.appendChild(main);
+        var tools = el('div', 'arow-tools');
+        var sel = el('select', 'sel sel-s');
+        sel.setAttribute('aria-label', L('Role', 'Role'));
+        ['user', 'admin'].forEach(function (r) { var o = el('option', null, r); o.value = r; if (r === u.role) o.selected = true; sel.appendChild(o); });
+        sel.addEventListener('change', function () {
+          var list = getUsers();
+          if (me) { sel.value = u.role; showToast(L('Nemůžeš změnit roli sám sobě.', 'You cannot change your own role.')); return; }
+          list[idx].role = sel.value; saveUsers(list); renderUsersAdmin(); showToast(L('Role změněna', 'Role changed'));
+        });
+        tools.appendChild(sel);
+        var del = el('button', 'btn btn-small btn-danger', L('Smazat', 'Delete'));
+        del.type = 'button';
+        del.addEventListener('click', function () {
+          if (me) { showToast(L('Nemůžeš smazat sám sebe.', 'You cannot delete yourself.')); return; }
+          var list = getUsers(); list.splice(idx, 1); saveUsers(list); renderUsersAdmin(); showToast(L('Účet smazán', 'Account deleted'));
+        });
+        tools.appendChild(del);
+        row.appendChild(tools);
+        box.appendChild(row);
+      });
+    };
+
+    $('userForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = $('auName').value.trim(), email = $('auEmail').value.trim(), pass = $('auPass').value;
+      if (!name || !email || !pass) return;
+      var list = getUsers();
+      var dup = list.some(function (u) { return u.email.toLowerCase() === email.toLowerCase() || u.jmeno.toLowerCase() === name.toLowerCase(); });
+      if (dup) { showToast(L('Takový účet už existuje.', 'That account already exists.')); return; }
+      list.push({ jmeno: name, email: email, heslo: pass, role: $('auRole').value });
+      saveUsers(list); e.target.reset(); renderUsersAdmin(); showToast(L('Účet přidán', 'Account added'));
+    });
+
+    window.__renderAdmin = function () { renderFeedAdmin(); renderUsersAdmin(); };
+  }
+
+  /* ---------- Start ---------- */
+  applyI18n();
+  renderGreeting();
+  renderHero();
+  renderDrawer();
+  if (window.__renderAdmin) window.__renderAdmin();
+  collectReveal();
+  setAnim(root.classList.contains('anim-on'), false);
+
+  window.I1B = { auth: auth, L: L, getUsers: getUsers, applyI18n: applyI18n, honk: honk, showToast: showToast };
   window.__i1bReady = true;
 })();

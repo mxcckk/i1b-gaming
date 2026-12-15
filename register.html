@@ -3,26 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- IKONA WEBU: favicon (záložka prohlížeče) + apple-touch-icon (iOS) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#5e5ce6">
   <!-- FONT: Plus Jakarta Sans z Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
-  <title>Registrace – i1b-gaming</title>
+  <title data-i18n="title.register">Registrace – i1b-gaming</title>
 </head>
 <body class="auth-page">
   <main class="auth-card wide">
-    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><linearGradient id="i1gGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4da3ff"/><stop offset=".55" stop-color="#5e5ce6"/><stop offset="1" stop-color="#bf5af2"/></linearGradient><linearGradient id="i1gShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="i1gClip"><rect width="64" height="64" rx="15"/></clipPath></defs><rect width="64" height="64" rx="15" fill="url(#i1gGrad)"/><g clip-path="url(#i1gClip)"><ellipse cx="32" cy="2" rx="44" ry="30" fill="url(#i1gShine)"/></g><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/><text x="32" y="40.5" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, Arial, sans-serif" font-size="22" font-weight="800" fill="#fff" letter-spacing="-.5">I1G</text></svg>
-    <h1>Vytvořit účet</h1>
-    <p class="sub">Vyplň údaje a pošleme je správci projektu i1b-gaming.</p>
+    <!-- LOGO I1G: klik = FNAF 1 „honk“ (Web Audio API) -->
+    <img class="auth-logo" src="i1g-logo.png" alt="I1G" width="56" height="56" data-honk>
+    <h1 data-i18n="reg.h1">Vytvořit účet</h1>
+    <p class="sub" data-i18n="reg.sub">Vyplň údaje a pošleme je správci projektu i1b-gaming.</p>
 
     <!-- ===================================================
-         ZDE DOPLŇ SVŮJ E-MAIL: nahraď TVUJ_EMAIL@DOMENA.CZ
-         Při prvním odeslání ti FormSubmit pošle potvrzovací
-         e-mail – musíš ho jednou aktivovat.
+         DVA REŽIMY (přepíná se automaticky podle script.js):
+         1) FIREBASE_ENABLED = false → formulář se odešle e-mailem správci přes FormSubmit (jako dosud).
+            Při prvním odeslání ti FormSubmit pošle potvrzovací e-mail – musíš ho jednou aktivovat.
+         2) FIREBASE_ENABLED = true  → zobrazí se pole Heslo a účet se vytvoří ve Firebase Authentication.
          =================================================== -->
-    <form action="https://formsubmit.co/mxcckk.schl@outlook.cz" method="POST">
+    <form id="regForm" action="https://formsubmit.co/mxcckk.schl@outlook.cz" method="POST">
       <input type="hidden" name="_subject" value="Nová registrace z webu">
       <input type="hidden" name="_captcha" value="false">
       <!-- Volitelné: návrat po odeslání (po nahrání na GitHub Pages doplň URL)
@@ -30,25 +38,65 @@
 
       <div class="field">
         <input type="text" id="name" name="Jméno a příjmení" placeholder=" " autocomplete="name" required>
-        <label for="name">Jméno a příjmení</label>
+        <label for="name" data-i18n="reg.name">Jméno a příjmení</label>
       </div>
       <div class="field">
         <input type="email" id="email" name="E-mail" placeholder=" " autocomplete="email" required>
-        <label for="email">E-mailová adresa</label>
+        <label for="email" data-i18n="reg.email">E-mailová adresa</label>
       </div>
       <div class="field">
         <input type="text" id="nick" name="Herní nick" placeholder=" " autocomplete="username" required>
-        <label for="nick">Uživatelské jméno / herní nick</label>
+        <label for="nick" data-i18n="reg.nick">Uživatelské jméno / herní nick</label>
+      </div>
+      <!-- Pole Heslo se ukáže a vyžaduje jen při zapnutém Firebase (viz skript dole) -->
+      <div class="field" id="passField" hidden>
+        <input type="password" id="regPass" placeholder=" " autocomplete="new-password" minlength="6">
+        <label for="regPass" data-i18n="reg.pass">Heslo (min. 6 znaků)</label>
       </div>
       <div class="field">
         <textarea id="note" name="Poznámka" placeholder=" "></textarea>
-        <label for="note">Poznámka nebo důvod registrace (volitelné)</label>
+        <label for="note" data-i18n="reg.note">Poznámka nebo důvod registrace (volitelné)</label>
       </div>
-      <button type="submit" class="btn btn-block">Odeslat</button>
+      <p id="regError" role="alert" style="color:#e30000;font-size:14px;margin:4px 0 0;display:none"></p>
+      <button type="submit" class="btn btn-block" data-i18n="reg.send">Odeslat</button>
     </form>
 
-    <div class="divider">nebo</div>
-    <div class="auth-foot"><a href="index.html">Zpět na přihlášení</a></div>
+    <div class="divider" data-i18n="or">nebo</div>
+    <div class="auth-foot"><a href="index.html" data-i18n="reg.back">Zpět na přihlášení</a></div>
   </main>
+
+  <script src="i18n.js"></script>
+  <script src="script.js"></script>
+  <script>
+    /* FIREBASE REGISTRACE: aktivní jen když je ve script.js FIREBASE_ENABLED = true a vyplněný firebaseConfig.
+       Jinak se formulář odešle původním způsobem (FormSubmit). */
+    (function () {
+      if (!I1B.auth.firebase()) return;
+      var form = document.getElementById('regForm');
+      var passField = document.getElementById('passField');
+      var chyba = document.getElementById('regError');
+      var btn = form.querySelector('button[type="submit"]');
+      passField.hidden = false;
+      document.getElementById('regPass').required = true;
+      form.removeAttribute('action');            /* už se neposílá přes FormSubmit */
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        chyba.style.display = 'none'; btn.disabled = true;
+        I1B.auth.register(
+          document.getElementById('name').value.trim(),
+          document.getElementById('nick').value.trim(),
+          document.getElementById('email').value,
+          document.getElementById('regPass').value
+        ).then(function (u) {
+          I1B.auth.saveSession(u);
+          window.location.href = 'dashboard.html';
+        }).catch(function (err) {
+          chyba.textContent = I1B.auth.errorText(err);
+          chyba.style.display = 'block'; btn.disabled = false;
+        });
+      });
+    })();
+  </script>
 </body>
 </html>

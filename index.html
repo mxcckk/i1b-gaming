@@ -3,73 +3,72 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- IKONA WEBU: favicon (záložka prohlížeče) + apple-touch-icon (iOS) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="theme-color" content="#5e5ce6">
   <!-- FONT: Plus Jakarta Sans z Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
-  <title>Přihlášení – i1b-gaming</title>
+  <title data-i18n="title.login">Přihlášení – i1b-gaming</title>
 </head>
 <body class="auth-page">
   <main class="auth-card">
-    <!-- LOGO: SVG můžeš nahradit vlastním -->
-    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><linearGradient id="i1gGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4da3ff"/><stop offset=".55" stop-color="#5e5ce6"/><stop offset="1" stop-color="#bf5af2"/></linearGradient><linearGradient id="i1gShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="i1gClip"><rect width="64" height="64" rx="15"/></clipPath></defs><rect width="64" height="64" rx="15" fill="url(#i1gGrad)"/><g clip-path="url(#i1gClip)"><ellipse cx="32" cy="2" rx="44" ry="30" fill="url(#i1gShine)"/></g><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/><text x="32" y="40.5" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, Arial, sans-serif" font-size="22" font-weight="800" fill="#fff" letter-spacing="-.5">I1G</text></svg>
-    <h1>Přihlášení</h1>
-    <p class="sub">Pokračuj do i1b-gaming.</p>
+    <!-- LOGO I1G: klik = FNAF 1 „honk“ (Web Audio API) -->
+    <img class="auth-logo" src="i1g-logo.png" alt="I1G" width="56" height="56" data-honk>
+    <h1 data-i18n="login.h1">Přihlášení</h1>
+    <p class="sub" data-i18n="login.sub">Pokračuj do i1b-gaming.</p>
 
-    <form id="loginForm">
+    <form id="loginForm" novalidate>
       <div class="field">
-        <input type="email" id="email" placeholder=" " autocomplete="email" required>
-        <label for="email">E-mail nebo jméno</label>
+        <input type="text" id="email" placeholder=" " autocomplete="username" required>
+        <label for="email" data-i18n="login.user">E-mail nebo jméno</label>
       </div>
       <div class="field">
         <input type="password" id="password" placeholder=" " autocomplete="current-password" required>
-        <label for="password">Heslo</label>
+        <label for="password" data-i18n="login.pass">Heslo</label>
       </div>
-      <button type="submit" class="btn btn-block">Pokračovat</button>
+      <p id="loginError" role="alert" style="color:#e30000;font-size:14px;margin:4px 0 0;display:none"></p>
+      <button type="submit" class="btn btn-block" data-i18n="login.btn">Pokračovat</button>
     </form>
 
-    <div class="divider">nebo</div>
-    <div class="auth-foot"><a href="register.html">Vytvořit účet</a></div>
+    <div class="divider" data-i18n="or">nebo</div>
+    <div class="auth-foot"><a href="register.html" data-i18n="login.create">Vytvořit účet</a></div>
   </main>
 
+  <script src="i18n.js"></script>
+  <script src="script.js"></script>
   <script>
-    /* ===== ÚČTY: uprav jména, hesla a role zde ===== */
-    var uzivatele = [
-      { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
-      { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  }
-    ];
-
-    var emailInput = document.getElementById('email');
+    /* =========================================================
+       PŘIHLÁŠENÍ
+       Používá I1B.auth.login() ze script.js:
+         • FIREBASE_ENABLED = false → původní účty (DEFAULT_USERS / Admin Panel), funguje hned
+         • FIREBASE_ENABLED = true  → Firebase Authentication (e-mail + heslo)
+       Firebase zapneš ve script.js (viz komentář úplně nahoře), zde nic upravovat nemusíš.
+       ========================================================= */
     var form = document.getElementById('loginForm');
-
-    /* Povolí zadat i prosté jméno (Admin / Test) – vypne kontrolu formátu e-mailu */
-    emailInput.type = 'text';
-    emailInput.setAttribute('autocomplete', 'username');
-    form.setAttribute('novalidate', '');
-
-    var chyba = document.createElement('p');
-    chyba.setAttribute('role', 'alert');
-    chyba.style.cssText = 'color:#e30000;font-size:14px;margin:4px 0 0;display:none;';
-    chyba.textContent = 'Nesprávné jméno nebo heslo.';
-    form.insertBefore(chyba, form.querySelector('button'));
+    var chyba = document.getElementById('loginError');
+    var btn = form.querySelector('button[type="submit"]');
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var zadane = emailInput.value.trim().toLowerCase();
-      var heslo = document.getElementById('password').value;
-
-      var nalezen = uzivatele.find(function (u) {
-        return (u.jmeno.toLowerCase() === zadane || u.email.toLowerCase() === zadane) && u.heslo === heslo;
-      });
-
-      if (!nalezen) { chyba.style.display = 'block'; return; }
-
-      try {
-        localStorage.setItem('currentUser', JSON.stringify({ jmeno: nalezen.jmeno, email: nalezen.email, role: nalezen.role }));
-      } catch (err) {}
-      window.location.href = 'dashboard.html';
+      chyba.style.display = 'none';
+      btn.disabled = true;
+      I1B.auth.login(document.getElementById('email').value, document.getElementById('password').value)
+        .then(function (u) {
+          I1B.auth.saveSession(u);
+          window.location.href = 'dashboard.html';
+        })
+        .catch(function (err) {
+          chyba.textContent = I1B.auth.errorText(err);
+          chyba.style.display = 'block';
+          btn.disabled = false;
+        });
     });
   </script>
 </body>

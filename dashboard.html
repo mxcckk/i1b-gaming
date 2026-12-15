@@ -102,6 +102,11 @@
       try { localStorage.removeItem('i1b_email'); } catch (e) {}
       window.location.href = 'index.html';
     });
+    var u = JSON.parse(localStorage.getItem("currentUser") || "null");
+if (!u) { window.location.href = "index.html"; }
+else if (u.role === "user") {
+  document.querySelectorAll(".admin-only").forEach(function (el) { el.style.display = "none"; });
+}
   </script>
 </body>
 </html>

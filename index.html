@@ -31,13 +31,47 @@
   </main>
 
   <script>
-    /* Ukázkové přihlášení: přijme libovolné údaje.
-       Není to skutečné zabezpečení – GitHub Pages nemá backend. */
-    document.getElementById('loginForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      try { localStorage.setItem('i1b_email', document.getElementById('email').value.trim()); } catch (err) {}
-      window.location.href = 'dashboard.html';
+  /* ===== ÚČTY: uprav jména, hesla a role zde ===== */
+  var uzivatele = [
+    { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
+    { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  }
+  ];
+
+  var emailInput = document.getElementById('email');
+  var form = document.getElementById('loginForm');
+
+  /* Povolí zadat i prosté jméno (Admin / Test) – vypne kontrolu formátu e-mailu */
+  emailInput.type = 'text';
+  emailInput.setAttribute('autocomplete', 'username');
+  form.setAttribute('novalidate', '');
+
+  /* Chybová hláška */
+  var chyba = document.createElement('p');
+  chyba.setAttribute('role', 'alert');
+  chyba.style.cssText = 'color:#e30000;font-size:14px;margin:4px 0 0;display:none;';
+  chyba.textContent = 'Nesprávné jméno nebo heslo.';
+  form.insertBefore(chyba, form.querySelector('button'));
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var zadane = emailInput.value.trim().toLowerCase();
+    var heslo = document.getElementById('password').value;
+
+    var nalezen = uzivatele.find(function (u) {
+      return (u.jmeno.toLowerCase() === zadane || u.email.toLowerCase() === zadane) && u.heslo === heslo;
     });
-  </script>
+
+    if (!nalezen) {
+      chyba.style.display = 'block';
+      return;
+    }
+
+    try {
+      localStorage.setItem('currentUser', JSON.stringify({ jmeno: nalezen.jmeno, email: nalezen.email, role: nalezen.role }));
+      localStorage.setItem('i1b_email', nalezen.jmeno); /* pro pozdrav na dashboardu */
+    } catch (err) {}
+    window.location.href = 'dashboard.html';
+  });
+</script>
 </body>
 </html>

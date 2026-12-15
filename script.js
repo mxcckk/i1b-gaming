@@ -6,8 +6,6 @@
 (function () {
   'use strict';
   var root = document.documentElement;
-  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   function store(key, val) {
     try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) {}
     return null;
@@ -54,7 +52,7 @@
     var to = 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)';
     var opts = { duration: 750, easing: 'cubic-bezier(.16, 1, .3, 1)' };
 
-    if (reduceMotion) { applyTheme(next); return; }
+    if (!root.classList.contains('anim-on')) { applyTheme(next); return; }
 
     if (document.startViewTransition) {
       /* Moderní prohlížeče: View Transitions API */

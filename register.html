@@ -3,12 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Registrace – i1b-gaming</title>
+  <!-- FONT: Plus Jakarta Sans z Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="theme-init.js"></script>
   <link rel="stylesheet" href="style.css">
+  <title>Registrace – i1b-gaming</title>
 </head>
 <body class="auth-page">
   <main class="auth-card wide">
-    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1d1d1f"/><path d="M20 24h24a8 8 0 0 1 7.6 5.5l2.4 7.5a6 6 0 0 1-10.3 5.6L40 40H24l-3.7 2.6A6 6 0 0 1 10 37l2.4-7.5A8 8 0 0 1 20 24z" transform="translate(0 -1)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 30v6M20 33h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="41" cy="31" r="1.8" fill="#0071e3"/><circle cx="45" cy="35" r="1.8" fill="#0071e3"/></svg>
+    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><defs><linearGradient id="i1gGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4da3ff"/><stop offset=".55" stop-color="#5e5ce6"/><stop offset="1" stop-color="#bf5af2"/></linearGradient><linearGradient id="i1gShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="i1gClip"><rect width="64" height="64" rx="15"/></clipPath></defs><rect width="64" height="64" rx="15" fill="url(#i1gGrad)"/><g clip-path="url(#i1gClip)"><ellipse cx="32" cy="2" rx="44" ry="30" fill="url(#i1gShine)"/></g><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/><text x="32" y="40.5" text-anchor="middle" font-family="Plus Jakarta Sans, -apple-system, Arial, sans-serif" font-size="22" font-weight="800" fill="#fff" letter-spacing="-.5">I1G</text></svg>
     <h1>Vytvořit účet</h1>
     <p class="sub">Vyplň údaje a pošleme je správci projektu i1b-gaming.</p>
 
@@ -17,10 +22,10 @@
          Při prvním odeslání ti FormSubmit pošle potvrzovací
          e-mail – musíš ho jednou aktivovat.
          =================================================== -->
-    <form action="https://formsubmit.co/mxcckk.schl@outlook.cz" method="POST">
+    <form action="https://formsubmit.co/TVUJ_EMAIL@DOMENA.CZ" method="POST">
       <input type="hidden" name="_subject" value="Nová registrace z webu">
       <input type="hidden" name="_captcha" value="false">
-      <!-- Volitelné: po odeslání vrátí uživatele na přihlášení (po nahrání na GitHub Pages změň URL)
+      <!-- Volitelné: návrat po odeslání (po nahrání na GitHub Pages doplň URL)
       <input type="hidden" name="_next" value="https://TVUJ_UCET.github.io/TVUJ_REPO/index.html"> -->
 
       <div class="field">

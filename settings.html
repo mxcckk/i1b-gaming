@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nastavení | i1b-gaming</title>
+    <link rel="icon" href="IMG_3292.PNG" type="image/png">
+    <link rel="apple-touch-icon" href="IMG_3292.PNG">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="theme-init.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-protected>
+    <header class="nav">
+        <div class="nav-inner">
+            <a class="nav-logo" href="dashboard.html" aria-label="i1b-gaming – domů">
+                <img src="IMG_3292.PNG" alt="I1G Logo" id="navbar-logo" style="cursor:pointer; width:30px; height:30px; border-radius:8px; object-fit:cover;">
+                <span class="nav-logo-text">Nastavení</span>
+            </a>
+            <div class="nav-actions">
+                <a href="dashboard.html" class="btn btn-small">Zpět</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="section" style="max-width: 600px; padding-top:100px;">
+        <div class="card" style="margin-bottom: 20px; min-height:auto;">
+            <h3 data-i18n="theme_heading" style="margin-bottom: 15px;">Motiv vzhledu</h3>
+            <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center;">
+                <label data-i18n="theme_select_label">Vyberte motiv:</label>
+                <select id="theme-selector" class="apple-select" style="padding:8px; border-radius:8px; min-width: 150px; background:var(--bg); color:var(--text); border: 1px solid var(--border);">
+                    <option value="light">Default Apple</option>
+                    <option value="dark">Dark Mode</option>
+                    <option value="cyber-neon">Cyber Neon</option>
+                    <option value="midnight-blurple">Midnight Blurple</option>
+                    <option value="sunset-glow">Sunset Glow</option>
+                    <option value="emerald-matrix">Emerald Matrix</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px; min-height:auto;">
+            <h3 data-i18n="lang_heading" style="margin-bottom: 15px;">Jazyk / Language</h3>
+            <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center;">
+                <label data-i18n="lang_select_label">Vyberte jazyk:</label>
+                <select id="lang-selector" class="apple-select" style="padding:8px; border-radius:8px; min-width: 150px; background:var(--bg); color:var(--text); border: 1px solid var(--border);">
+                    <option value="cs">Čeština</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px; min-height:auto;">
+            <h3 data-i18n="zoom_heading" style="margin-bottom: 15px;">Zobrazení</h3>
+            <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center;">
+                <label data-i18n="zoom_select_label">Velikost prvků:</label>
+                <select id="zoom-selector" class="apple-select" style="padding:8px; border-radius:8px; min-width: 150px; background:var(--bg); color:var(--text); border: 1px solid var(--border);">
+                    <option value="0.9">Malé (90%)</option>
+                    <option value="1">Výchozí (100%)</option>
+                    <option value="1.1">Velké (110%)</option>
+                    <option value="1.2">Extra velké (120%)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 20px; min-height:auto;">
+            <h3 data-i18n="advanced_heading" style="margin-bottom: 15px;">Pokročilé volby</h3>
+            <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <label data-i18n="anim_toggle_label">Plynulé animace UI</label>
+                <label class="apple-switch">
+                    <input type="checkbox" id="anim-toggle" checked>
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="settings-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <label data-i18n="compact_toggle_label">Kompaktní režim karet</label>
+                <label class="apple-switch">
+                    <input type="checkbox" id="compact-toggle">
+                    <span class="slider round"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <button id="reset-settings" class="btn btn-secondary" style="width:100%; border-color:#e30000; color:#e30000;" data-i18n="reset_btn">Obnovit výchozí nastavení</button>
+            </div>
+        </div>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>

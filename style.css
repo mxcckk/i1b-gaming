@@ -306,3 +306,56 @@ html:not(.anim-on) *::after {
   animation: none !important;
   transition: none !important;
 }
+
+
+/* --- NOVÉ STYLY PRO I1G UPDATE --- */
+:root {
+    --zoom-level: 1;
+}
+html { font-size: calc(16px * var(--zoom-level)); }
+
+[data-theme="cyber-neon"] {
+    --bg: #0d0221; --surface: #1a0b2e; --text: #00ffcc; --text-2: #ff00ff; 
+    --border: #330066; --blue: #ff00ff; --nav-bg: rgba(13, 2, 33, .8);
+}
+[data-theme="midnight-blurple"] {
+    --bg: #36393f; --surface: #2f3136; --text: #dcddde; --text-2: #8e9297; 
+    --border: #202225; --blue: #5865F2; --nav-bg: rgba(54, 57, 63, .8);
+}
+[data-theme="sunset-glow"] {
+    --bg: #2b112c; --surface: #4a1d41; --text: #ffecd2; --text-2: #fcb045; 
+    --border: #80316d; --blue: #fcb045; --nav-bg: rgba(43, 17, 44, .8);
+}
+[data-theme="emerald-matrix"] {
+    --bg: #000000; --surface: #0a1f0a; --text: #00ff00; --text-2: #00cc00; 
+    --border: #003300; --blue: #00cc00; --nav-bg: rgba(0, 0, 0, .8);
+}
+
+.apple-switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+.apple-switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; }
+.slider:before { position: absolute; content: ""; height: 24px; width: 24px; left: 2px; bottom: 2px; background-color: white; transition: .4s; }
+input:checked + .slider { background-color: var(--blue); }
+input:checked + .slider:before { transform: translateX(22px); }
+.slider.round { border-radius: 28px; }
+.slider.round:before { border-radius: 50%; }
+
+.drawer {
+    position: fixed; top: 0; left: -320px; width: 300px; height: 100vh;
+    background: var(--nav-bg); backdrop-filter: blur(15px);
+    box-shadow: 2px 0 10px rgba(0,0,0,0.2); transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 1000; padding: 20px; display: flex; flex-direction: column;
+}
+.drawer.open { left: 0; }
+.drawer-tab {
+    position: fixed; top: 50%; left: 0; transform: translateY(-50%);
+    background: var(--blue); color: #fff; padding: 15px 5px; cursor: pointer;
+    writing-mode: vertical-rl; border-radius: 0 8px 8px 0;
+    box-shadow: 2px 0 5px rgba(0,0,0,0.2); z-index: 999; transition: left 0.4s;
+}
+.drawer.open + .drawer-tab { left: 300px; }
+.event-item {
+    background: var(--surface); padding: 12px; border-radius: 8px; margin-bottom: 10px;
+    border-left: 4px solid var(--blue); font-size: 0.95rem;
+}
+.hidden { display: none !important; }

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registrace – i1b-gaming</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card wide">
+    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1d1d1f"/><path d="M20 24h24a8 8 0 0 1 7.6 5.5l2.4 7.5a6 6 0 0 1-10.3 5.6L40 40H24l-3.7 2.6A6 6 0 0 1 10 37l2.4-7.5A8 8 0 0 1 20 24z" transform="translate(0 -1)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 30v6M20 33h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="41" cy="31" r="1.8" fill="#0071e3"/><circle cx="45" cy="35" r="1.8" fill="#0071e3"/></svg>
+    <h1>Vytvořit účet</h1>
+    <p class="sub">Vyplň údaje a pošleme je správci projektu i1b-gaming.</p>
+
+    <!-- ===================================================
+         ZDE DOPLŇ SVŮJ E-MAIL: nahraď TVUJ_EMAIL@DOMENA.CZ
+         Při prvním odeslání ti FormSubmit pošle potvrzovací
+         e-mail – musíš ho jednou aktivovat.
+         =================================================== -->
+    <form action="https://formsubmit.co/mxcckk.schl@outlook.cz" method="POST">
+      <input type="hidden" name="_subject" value="Nová registrace z webu">
+      <input type="hidden" name="_captcha" value="false">
+      <!-- Volitelné: po odeslání vrátí uživatele na přihlášení (po nahrání na GitHub Pages změň URL)
+      <input type="hidden" name="_next" value="https://TVUJ_UCET.github.io/TVUJ_REPO/index.html"> -->
+
+      <div class="field">
+        <input type="text" id="name" name="Jméno a příjmení" placeholder=" " autocomplete="name" required>
+        <label for="name">Jméno a příjmení</label>
+      </div>
+      <div class="field">
+        <input type="email" id="email" name="E-mail" placeholder=" " autocomplete="email" required>
+        <label for="email">E-mailová adresa</label>
+      </div>
+      <div class="field">
+        <input type="text" id="nick" name="Herní nick" placeholder=" " autocomplete="username" required>
+        <label for="nick">Uživatelské jméno / herní nick</label>
+      </div>
+      <div class="field">
+        <textarea id="note" name="Poznámka" placeholder=" "></textarea>
+        <label for="note">Poznámka nebo důvod registrace (volitelné)</label>
+      </div>
+      <button type="submit" class="btn btn-block">Odeslat</button>
+    </form>
+
+    <div class="divider">nebo</div>
+    <div class="auth-foot"><a href="index.html">Zpět na přihlášení</a></div>
+  </main>
+</body>
+</html>

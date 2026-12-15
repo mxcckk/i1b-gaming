@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>i1b-gaming</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- NAVIGACE: uprav odkazy (href="#id" míří na sekce níže) -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="nav-logo" href="dashboard.html"><svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1d1d1f"/><path d="M20 24h24a8 8 0 0 1 7.6 5.5l2.4 7.5a6 6 0 0 1-10.3 5.6L40 40H24l-3.7 2.6A6 6 0 0 1 10 37l2.4-7.5A8 8 0 0 1 20 24z" transform="translate(0 -1)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg> i1b-gaming</a>
+      <ul class="nav-links">
+        <li><a href="#top">Přehled</a></li>
+        <li><a href="#novinky">Novinky</a></li>
+        <li><a href="#kontakt">Kontakt</a></li>
+      </ul>
+      <button class="btn btn-small" id="logout" type="button">Odhlásit se</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO: uprav nadpis, podnadpis a tlačítka -->
+    <section class="hero">
+      <p class="greeting" id="greeting">Vítej zpět.</p>
+      <h1>Zde doplňte hlavní nadpis</h1>
+      <p class="lead">Zde vložte krátký podnadpis, který vysvětlí, o čem projekt je.</p>
+      <div class="hero-actions">
+        <a class="btn" href="#novinky">Hlavní akce</a>
+        <a class="btn btn-secondary" href="#kontakt">Další informace</a>
+      </div>
+      <!-- BANNER: vlož obrázek, např. <img src="banner.jpg" alt="Popis">  -->
+      <div class="hero-banner">Zde vložte obrázek nebo banner</div>
+    </section>
+
+    <!-- BENTO GRID: každou kartu můžeš přepsat nebo smazat -->
+    <section class="section" id="novinky">
+      <h2>Novinky a projekty</h2>
+      <div class="bento">
+        <article class="card span-2 tall">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis projektu nebo novinky.</p>
+          <a class="more" href="#">Zjistit více</a>
+        </article>
+        <article class="card span-2 dark">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis projektu nebo novinky.</p>
+        </article>
+        <article class="card">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis.</p>
+        </article>
+        <article class="card">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis.</p>
+        </article>
+        <article class="card span-2">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis projektu nebo novinky.</p>
+          <a class="more" href="#">Zjistit více</a>
+        </article>
+        <article class="card">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis.</p>
+        </article>
+        <article class="card">
+          <h3>Zde doplňte vlastní nadpis</h3>
+          <p>Zde vložte popis.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="kontakt" style="padding-top:0">
+      <h2>Kontakt</h2>
+      <!-- Zde doplňte kontaktní informace -->
+      <p style="color:var(--text-2);font-size:19px;max-width:560px">Zde vložte kontakt nebo odkazy na Discord, YouTube a další kanály.</p>
+    </section>
+  </main>
+
+  <!-- PATIČKA: uprav texty a odkazy -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <p class="footer-note">Zde doplňte krátkou poznámku nebo upozornění k projektu.</p>
+      <div class="footer-bottom">
+        <span>© <span id="year"></span> i1b-gaming. Všechna práva vyhrazena.</span>
+        <nav class="footer-links">
+          <a href="#">Ochrana soukromí</a>
+          <a href="#">Podmínky</a>
+          <a href="register.html">Registrace</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+    var email = null;
+    try { email = localStorage.getItem('i1b_email'); } catch (e) {}
+    if (email) document.getElementById('greeting').textContent = 'Vítej zpět, ' + email.split('@')[0] + '.';
+    document.getElementById('logout').addEventListener('click', function () {
+      try { localStorage.removeItem('i1b_email'); } catch (e) {}
+      window.location.href = 'index.html';
+    });
+  </script>
+</body>
+</html>

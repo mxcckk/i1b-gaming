@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Přihlášení – i1b-gaming</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <!-- LOGO: SVG můžeš nahradit vlastním logem -->
+    <svg class="auth-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#1d1d1f"/><path d="M20 24h24a8 8 0 0 1 7.6 5.5l2.4 7.5a6 6 0 0 1-10.3 5.6L40 40H24l-3.7 2.6A6 6 0 0 1 10 37l2.4-7.5A8 8 0 0 1 20 24z" transform="translate(0 -1)" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 30v6M20 33h6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="41" cy="31" r="1.8" fill="#0071e3"/><circle cx="45" cy="35" r="1.8" fill="#0071e3"/></svg>
+    <!-- TEXTY: uprav nadpis a podnadpis -->
+    <h1>Přihlášení</h1>
+    <p class="sub">Pokračuj do i1b-gaming.</p>
+
+    <form id="loginForm">
+      <div class="field">
+        <input type="email" id="email" placeholder=" " autocomplete="email" required>
+        <label for="email">E-mail</label>
+      </div>
+      <div class="field">
+        <input type="password" id="password" placeholder=" " autocomplete="current-password" required>
+        <label for="password">Heslo</label>
+      </div>
+      <button type="submit" class="btn btn-block">Pokračovat</button>
+    </form>
+
+    <div class="divider">nebo</div>
+    <div class="auth-foot"><a href="register.html">Vytvořit účet</a></div>
+  </main>
+
+  <script>
+    /* Ukázkové přihlášení: přijme libovolné údaje.
+       Není to skutečné zabezpečení – GitHub Pages nemá backend. */
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      try { localStorage.setItem('i1b_email', document.getElementById('email').value.trim()); } catch (err) {}
+      window.location.href = 'dashboard.html';
+    });
+  </script>
+</body>
+</html>

@@ -27,7 +27,7 @@ const firebaseConfig = {
 };
 
 /* E-maily, které po přihlášení přes Firebase dostanou roli admin (ostatní = user) */
-var FIREBASE_ADMIN_EMAILS = ["VLOZ_SVUJ_ADMIN_EMAIL@domena.cz"];
+var FIREBASE_ADMIN_EMAILS = ["admin@i1b.cz", "nlmadmax@gmail.com"];
 
 var FIREBASE_SDK_VERSION = "10.14.1";
 
@@ -38,7 +38,8 @@ var FIREBASE_SDK_VERSION = "10.14.1";
 var DEFAULT_USERS = [
   { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
   { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  },
-  { jmeno: "AdminFire", email: "admin@i1b.cz", heslo: "", role: "admin" }
+  { id:"CisKJIDbb8dgPbp3NQ3B4J0iT3B3", jmeno: "AdminFire", email: "admin@i1b.cz", heslo: "", role: "admin" },
+  { id:"1UDwBT0v21ZVON56BngGoxbk8F83", jmeno: ".mxcck", email: "nlmadmax@gmail.com", heslo: "", role: "admin" }
 ];
 
 /* Výchozí položky panelu „Právě probíhá“ a karty „Nejnovější“.

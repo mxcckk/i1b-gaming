@@ -13,15 +13,17 @@
    ##  Dokud je false, funguje původní přihlášení         ##
    ##  (účty v DEFAULT_USERS níže / Admin Panel).         ##
    ######################################################### */
-var FIREBASE_ENABLED = false;   /* ← KROK 2: změň na true */
+var FIREBASE_ENABLED = true;   /* ← KROK 2: změň na true */
 
-var firebaseConfig = {          /* ← KROK 1: nahraď celý tento objekt svým z Firebase Console */
-  apiKey: "VLOZ_API_KEY",
-  authDomain: "VLOZ_PROJECT_ID.firebaseapp.com",
-  projectId: "VLOZ_PROJECT_ID",
-  storageBucket: "VLOZ_PROJECT_ID.firebasestorage.app",
-  messagingSenderId: "VLOZ_SENDER_ID",
-  appId: "VLOZ_APP_ID"
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyBkz0q4t1JczWm1GA374Dyj510gs-i-L50",
+  authDomain: "i1g-web.firebaseapp.com",
+  projectId: "i1g-web",
+  storageBucket: "i1g-web.firebasestorage.app",
+  messagingSenderId: "732012094374",
+  appId: "1:732012094374:web:4a7d5bf120f126c7366567",
+  measurementId: "G-N23C4YRK6V"
 };
 
 /* E-maily, které po přihlášení přes Firebase dostanou roli admin (ostatní = user) */

@@ -37,7 +37,8 @@ var FIREBASE_SDK_VERSION = "10.14.1";
 /* Účty pro původní (lokální) přihlášení. Admin Panel může seznam měnit – ukládá se do localStorage. */
 var DEFAULT_USERS = [
   { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
-  { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  }
+  { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  },
+  { jmeno: "AdminFire", email: "admin@i1b.cz", heslo: "", role: "admin" }
 ];
 
 /* Výchozí položky panelu „Právě probíhá“ a karty „Nejnovější“.

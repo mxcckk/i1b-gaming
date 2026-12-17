@@ -309,6 +309,12 @@ html.anim-on [data-reveal]:not(.is-visible) { opacity: 0; transform: translateY(
 html.anim-on [data-reveal].is-visible { animation: reveal 1.1s var(--spring) var(--d, 0ms) backwards; }
 @keyframes reveal { from { opacity: 0; transform: translateY(32px) scale(.96); } to { opacity: 1; transform: none; } }
 
+/* Respect the system setting: never hide content when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  html.anim-on [data-reveal]:not(.is-visible) { opacity: 1; transform: none; }
+  html.anim-on [data-reveal].is-visible { animation: none; }
+}
+
 html:not(.anim-on) *,
 html:not(.anim-on) *::before,
 html:not(.anim-on) *::after {

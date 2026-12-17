@@ -6,6 +6,7 @@ import AuthViews from './AuthViews';
 import { AppContext, type AppContextValue, type Prefs, type View } from './AppContext';
 import Shell from './Shell';
 import { translate, type MessageKey } from '@/lib/i18n';
+import { initReveal, revealAll } from '@/lib/reveal';
 import type { FeedItem, Lang, Palette, ThemeMode, User, Zoom } from '@/lib/types';
 
 const DEFAULT_PREFS: Prefs = {
@@ -337,37 +338,16 @@ export default function App() {
     root.setAttribute('lang', prefs.lang);
   }, [prefs, systemDark, user]);
 
-  /* Reveal-on-scroll animation without re-rendering the DOM. */
+  /* Reveal-on-scroll animation without re-rendering the DOM.
+     The manager watches for new nodes, so async data and route changes
+     are always registered. */
   useEffect(() => {
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
-    document.querySelectorAll<HTMLElement>('[data-stagger]').forEach((parent) => {
-      Array.from(parent.children).forEach((child, index) => {
-        if (child.hasAttribute('data-reveal')) {
-          (child as HTMLElement).style.setProperty('--d', `${(index % 4) * 90}ms`);
-        }
-      });
-    });
-
-    if (!prefs.anim || !('IntersectionObserver' in window)) {
-      nodes.forEach((node) => node.classList.add('is-visible'));
+    if (!prefs.anim) {
+      revealAll();
       return;
     }
-
-    nodes.forEach((node) => node.classList.remove('is-visible'));
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
-    );
-    nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [prefs.anim, prefs.lang, effectiveView, authReady, user, feed]);
+    return initReveal();
+  }, [prefs.anim]);
 
   const t = (key: MessageKey) => translate(prefs.lang, key);
 

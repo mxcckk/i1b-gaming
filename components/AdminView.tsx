@@ -192,17 +192,19 @@ export default function AdminView() {
           <p className="empty">{loading ? t('admin.loading') : t('error.generic')}</p>
         ) : (
           <>
-            <p className="notice" data-reveal="">
+            <p className="notice">
               {t('admin.notice')}
             </p>
             {data.storage === 'unavailable' && (
-              <p className="notice" data-reveal="">
+              <p className="notice">
                 {t('admin.storageWarning')}
               </p>
             )}
 
+            {/* Admin panels stay visible without scroll-reveal so fetched
+                data can never remain hidden at opacity: 0. */}
             <div className="admin-grid">
-              <div className="panel" data-reveal="">
+              <div className="panel">
                 <h2>{t('admin.feedTitle')}</h2>
                 <p className="panel-sub">{t('admin.feedSub')}</p>
                 <form onSubmit={submitFeed}>
@@ -354,7 +356,7 @@ export default function AdminView() {
                 )}
               </div>
 
-              <div className="panel" data-reveal="">
+              <div className="panel">
                 <h2>{t('admin.usersTitle')}</h2>
                 <p className="panel-sub">{t('admin.usersSub')}</p>
                 <div className="rows">
@@ -449,7 +451,7 @@ export default function AdminView() {
                 </form>
               </div>
 
-              <div className="panel" data-reveal="">
+              <div className="panel">
                 <h2>{t('admin.regsTitle')}</h2>
                 <p className="panel-sub">{t('admin.regsSub')}</p>
                 <div className="rows">

@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextRequest, NextResponse } from 'next/server';
 import type { Role, User } from '../types';
-import { readStore } from './store';
+import { readStore, writeStore } from './store';
 
 export const SESSION_COOKIE = 'i1g_session';
 export const STATE_COOKIE = 'i1g_oauth_state';
@@ -75,7 +75,7 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 export function createStateToken(): { state: string; token: string } {
-  const state = crypto.randomBytes(24).toString('base64url');
+  const state = crypto.randomBytes(16).toString('hex');
   const token = pack({
     purpose: 'oauth',
     state,
@@ -161,6 +161,34 @@ async function roleFor(sub: string, email: string): Promise<Role> {
     // If storage is down, fail closed to the least privileged role.
   }
   return 'user';
+}
+
+export async function rememberLogin(user: { sub: string; name: string; email: string }): Promise<void> {
+  const email = user.email.trim().toLowerCase();
+  if (!email || email.endsWith('@memehub.invalid')) return;
+  try {
+    const store = await readStore();
+    const existing = store.accounts.find((item) => item.email.toLowerCase() === email);
+    if (existing) {
+      if (user.name && existing.name !== user.name) {
+        existing.name = user.name;
+        await writeStore(store);
+      }
+      return;
+    }
+    const role: Role =
+      adminSubs().includes(user.sub) || adminEmails().includes(email) ? 'admin' : 'user';
+    store.accounts.push({
+      id: crypto.randomUUID(),
+      name: user.name || email.split('@')[0],
+      email,
+      role,
+      ts: Date.now(),
+    });
+    await writeStore(store);
+  } catch {
+    // Login must still work if storage is temporarily unavailable.
+  }
 }
 
 export async function getSessionUser(req: NextRequest): Promise<User | null> {

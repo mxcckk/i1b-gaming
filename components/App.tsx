@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import AuthViews from './AuthViews';
 import { AppContext, type AppContextValue, type Prefs, type View } from './AppContext';
 import Shell from './Shell';
@@ -370,9 +371,61 @@ export default function App() {
 
   const t = (key: MessageKey) => translate(prefs.lang, key);
 
-  const toggleTheme = () => {
+  const toggleTheme = (point?: { x: number; y: number }) => {
     const dark = prefs.mode === 'dark' || (prefs.mode === 'auto' && systemDark);
-    setPref('mode', dark ? 'light' : 'dark');
+    const next = dark ? 'light' : 'dark';
+    const commit = () => {
+      flushSync(() => setPref('mode', next));
+    };
+
+    if (!prefs.anim) {
+      commit();
+      return;
+    }
+
+    const x = point?.x ?? window.innerWidth / 2;
+    const y = point?.y ?? window.innerHeight / 2;
+    const radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+    const from = `circle(0px at ${x}px ${y}px)`;
+    const to = `circle(${radius}px at ${x}px ${y}px)`;
+    const duration = 750;
+    const easing = 'cubic-bezier(.16, 1, .3, 1)';
+
+    const startViewTransition = (
+      document as Document & {
+        startViewTransition?: (callback: () => void) => { ready: Promise<void> };
+      }
+    ).startViewTransition;
+
+    if (typeof startViewTransition === 'function') {
+      const transition = startViewTransition.call(document, commit);
+      transition.ready
+        .then(() => {
+          document.documentElement.animate(
+            { clipPath: [from, to] },
+            { duration, easing, pseudoElement: '::view-transition-new(root)' },
+          );
+        })
+        .catch(() => {});
+      return;
+    }
+
+    const overlay = document.createElement('div');
+    overlay.className = 'sploosh';
+    overlay.style.background = next === 'dark' ? '#000000' : '#ffffff';
+    overlay.style.clipPath = from;
+    document.body.appendChild(overlay);
+    const animation = overlay.animate(
+      { clipPath: [from, to] },
+      { duration, easing, fill: 'forwards' },
+    );
+    animation.onfinish = () => {
+      commit();
+      overlay.remove();
+    };
   };
 
   const contextValue: AppContextValue = {

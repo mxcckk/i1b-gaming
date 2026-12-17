@@ -18,6 +18,7 @@ const ERROR_KEYS: Record<string, MessageKey> = {
   invalid: 'error.invalid',
   rate: 'error.rate',
   storage: 'error.storage',
+  storagefail: 'error.storagefail',
   exists: 'error.exists',
   self: 'error.self',
   notfound: 'error.notfound',

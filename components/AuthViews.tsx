@@ -9,6 +9,7 @@ const REGISTER_ERRORS: Record<string, MessageKey> = {
   exists: 'error.exists',
   rate: 'error.rate',
   storage: 'error.storage',
+  storagefail: 'error.storagefail',
   forbidden: 'error.forbidden',
   generic: 'error.generic',
 };

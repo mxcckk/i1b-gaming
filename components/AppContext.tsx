@@ -30,7 +30,7 @@ export type AppContextValue = {
   prefs: Prefs;
   setPref: <K extends keyof Prefs>(key: K, value: Prefs[K]) => void;
   resetPrefs: () => void;
-  toggleTheme: () => void;
+  toggleTheme: (point?: { x: number; y: number }) => void;
   showToast: (message: string) => void;
   honk: () => boolean;
   user: User | null;

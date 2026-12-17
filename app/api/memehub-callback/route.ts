@@ -5,6 +5,7 @@ import {
   getRedirectUri,
   getSiteUrl,
   isConfigured,
+  rememberLogin,
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   setCookie,
@@ -36,8 +37,11 @@ export async function GET(req: NextRequest) {
 
   if (!isConfigured()) return finish(req, '/?err=config', stateToken);
   if (oauthError) return finish(req, '/?err=approval', stateToken);
-  if (!code || code.length > 2048 || !state || !verifyStateToken(stateToken, state)) {
+  if (!code || !state || !verifyStateToken(stateToken, state)) {
     return finish(req, '/?err=state', stateToken);
+  }
+  if (code.length > 4096) {
+    return finish(req, '/?err=token', stateToken);
   }
 
   let tokenResponse: Response;
@@ -81,6 +85,8 @@ export async function GET(req: NextRequest) {
       rawEmail && rawEmail.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
         ? rawEmail
         : sub + '@memehub.invalid';
+
+    await rememberLogin({ sub, name, email });
 
     const response = finish(req, '/#/dashboard', stateToken);
     setCookie(

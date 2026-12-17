@@ -106,7 +106,14 @@ export default function Shell({ children }: { children: ReactNode }) {
               type="button"
               aria-label={t(dark ? 'nav.lightMode' : 'nav.darkMode')}
               title={t('nav.themeTitle')}
-              onClick={toggleTheme}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                const keyboard = event.detail === 0;
+                toggleTheme({
+                  x: keyboard ? rect.left + rect.width / 2 : event.clientX,
+                  y: keyboard ? rect.top + rect.height / 2 : event.clientY,
+                });
+              }}
             >
               <svg
                 className="i-moon"

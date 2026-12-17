@@ -38,6 +38,10 @@ function allFeed(store: StoreData): FeedItem[] {
   ].sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
 
+function storageFail(error: StorageError) {
+  return error.reason === 'config' ? fail('storage', 503) : fail('storagefail', 502);
+}
+
 function idFrom(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= 80 ? value : null;
 }
@@ -55,7 +59,7 @@ export async function GET(req: NextRequest) {
       storage: storageMode(),
     });
   } catch (error) {
-    if (error instanceof StorageError) return fail('storage', 503);
+    if (error instanceof StorageError) return storageFail(error);
     return fail('generic', 500);
   }
 }
@@ -153,7 +157,7 @@ export async function POST(req: NextRequest) {
 
     return fail('invalid', 400);
   } catch (error) {
-    if (error instanceof StorageError) return fail('storage', 503);
+    if (error instanceof StorageError) return storageFail(error);
     return fail('generic', 500);
   }
 }
@@ -194,7 +198,7 @@ export async function PATCH(req: NextRequest) {
 
     return fail('invalid', 400);
   } catch (error) {
-    if (error instanceof StorageError) return fail('storage', 503);
+    if (error instanceof StorageError) return storageFail(error);
     return fail('generic', 500);
   }
 }
@@ -231,7 +235,7 @@ export async function DELETE(req: NextRequest) {
     await writeStore(store);
     return json({ ok: true });
   } catch (error) {
-    if (error instanceof StorageError) return fail('storage', 503);
+    if (error instanceof StorageError) return storageFail(error);
     return fail('generic', 500);
   }
 }

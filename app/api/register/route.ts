@@ -52,7 +52,9 @@ export async function POST(req: NextRequest) {
     await writeStore(store);
     return json({ ok: true }, 201);
   } catch (error) {
-    if (error instanceof StorageError) return fail('storage', 503);
+    if (error instanceof StorageError) {
+      return error.reason === 'config' ? fail('storage', 503) : fail('storagefail', 502);
+    }
     return fail('generic', 500);
   }
 }

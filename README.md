@@ -31,6 +31,8 @@ For local OAuth login, set `SITE_URL=http://localhost:3000` in `.env.local` and 
 | `MEMEHUB_CLIENT_ID` | Yes | MemeHub OAuth client ID. |
 | `MEMEHUB_CLIENT_SECRET` | Yes | MemeHub OAuth client secret. |
 | `ADMIN_SUBS` | Recommended | Comma-separated MemeHub user IDs (`sub`) that always have the admin role. |
+| `FIREBASE_API_KEY` | Optional | Firebase Web API key. Enables e-mail/password login. |
+| `FIREBASE_ADMIN_EMAILS` | Optional | Comma-separated e-mail addresses that get the admin role when logging in with Firebase. |
 | `ALLOWED_ORIGINS` | Optional | Extra trusted origins for CSRF checks, separated by commas. Use for custom domains or preview proxies. Not normally needed on Vercel. |
 | `UPSTASH_REDIS_REST_URL` | On Vercel | Upstash Redis REST URL. |
 | `UPSTASH_REDIS_REST_TOKEN` | On Vercel | Upstash Redis REST token. |

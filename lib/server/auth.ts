@@ -141,8 +141,16 @@ function adminSubs(): string[] {
     .filter(Boolean);
 }
 
+function adminEmails(): string[] {
+  return (process.env.FIREBASE_ADMIN_EMAILS || process.env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 async function roleFor(sub: string, email: string): Promise<Role> {
   if (adminSubs().includes(sub)) return 'admin';
+  if (adminEmails().includes(email.toLowerCase())) return 'admin';
   try {
     const store = await readStore();
     const account = store.accounts.find(

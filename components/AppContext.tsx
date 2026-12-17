@@ -38,6 +38,7 @@ export type AppContextValue = {
   refreshFeed: () => Promise<void>;
   navigate: (view: View, section?: string) => void;
   logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
   loginError: MessageKey | null;
 };
 

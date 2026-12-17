@@ -226,6 +226,20 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [prefs.lang, showToast]);
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const response = await fetch('/api/memehub-me', { cache: 'no-store' });
+      if (!response.ok) {
+        setUser(null);
+        return;
+      }
+      const data = (await response.json()) as { user?: User };
+      setUser(data.user && typeof data.user.email === 'string' ? data.user : null);
+    } catch {
+      setUser(null);
+    }
+  }, []);
+
   /* Restore client preferences and handle browser/system state. */
   useEffect(() => {
     setPrefs(readPrefs());
@@ -376,6 +390,7 @@ export default function App() {
     refreshFeed,
     navigate,
     logout,
+    refreshSession,
     loginError,
   };
 

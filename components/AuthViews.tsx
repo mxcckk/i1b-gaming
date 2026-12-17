@@ -13,12 +13,48 @@ const REGISTER_ERRORS: Record<string, MessageKey> = {
   generic: 'error.generic',
 };
 
+const LOGIN_ERRORS: Record<string, MessageKey> = {
+  invalid: 'login.err.token',
+  config: 'login.err.config',
+  rate: 'error.rate',
+  forbidden: 'error.forbidden',
+  generic: 'error.generic',
+};
+
 export default function AuthViews({ view }: { view: 'login' | 'register' }) {
-  const { t, honk, loginError } = useApp();
+  const { t, honk, loginError, refreshSession } = useApp();
   const [form, setForm] = useState({ name: '', email: '', nick: '', note: '' });
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [sent, setSent] = useState(false);
+
+  async function submitFirebase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/firebase-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setError(LOGIN_ERRORS[data.error || ''] || 'error.generic');
+        return;
+      }
+      setLoginEmail('');
+      setLoginPassword('');
+      await refreshSession();
+    } catch {
+      setError('error.generic');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (view === 'login') {
     return (
@@ -42,6 +78,45 @@ export default function AuthViews({ view }: { view: 'login' | 'register' }) {
           <a className="btn btn-block" href="/api/memehub-login">
             {t('login.memehub')}
           </a>
+          <div className="divider">{t('reg.or')}</div>
+          <form onSubmit={submitFirebase}>
+            <div className="field">
+              <input
+                type="email"
+                id="loginEmail"
+                name="email"
+                placeholder=" "
+                autoComplete="email"
+                maxLength={254}
+                required
+                value={loginEmail}
+                onChange={(event) => setLoginEmail(event.target.value)}
+              />
+              <label htmlFor="loginEmail">{t('login.email')}</label>
+            </div>
+            <div className="field">
+              <input
+                type="password"
+                id="loginPassword"
+                name="password"
+                placeholder=" "
+                autoComplete="current-password"
+                maxLength={128}
+                required
+                value={loginPassword}
+                onChange={(event) => setLoginPassword(event.target.value)}
+              />
+              <label htmlFor="loginPassword">{t('login.password')}</label>
+            </div>
+            {error && (
+              <p className="form-error" role="alert">
+                {t(error)}
+              </p>
+            )}
+            <button type="submit" className="btn btn-block" disabled={busy}>
+              {t('login.firebase')}
+            </button>
+          </form>
           <div className="divider">{t('reg.or')}</div>
           <div className="auth-foot">
             <a href="#/register">{t('login.create')}</a>

@@ -47,7 +47,7 @@ https://i1g-spsei.vercel.app/api/memehub-callback
 
 ## Deploy on Vercel
 
-1. Import the project and use the default Next.js settings (`npm run build`).
+1. Import the project and use the default Next.js settings (`npm run build`). The included `vercel.json` forces the Next.js framework preset so Vercel does not look for a `dist` folder.
 2. Add the environment variables above for Production.
 3. Deploy.
 4. Log in with MemeHub using an account whose `sub` is in `ADMIN_SUBS`. Other accounts can be given a role in the Admin Panel.

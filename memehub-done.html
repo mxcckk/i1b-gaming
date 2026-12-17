@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>Přihlašování…</title></head>
+<body><p>Přihlašování…</p>
+<script>
+fetch('/api/memehub-me', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+  .then(function (u) { localStorage.setItem('currentUser', JSON.stringify(u)); location.replace('dashboard.html'); })
+  .catch(function () { location.replace('index.html?err=token'); });
+</script></body></html>

@@ -24,52 +24,17 @@
     <h1 data-i18n="login.h1">Přihlášení</h1>
     <p class="sub" data-i18n="login.sub">Pokračuj do i1b-gaming.</p>
 
-    <form id="loginForm" novalidate>
-      <div class="field">
-        <input type="text" id="email" placeholder=" " autocomplete="username" required>
-        <label for="email" data-i18n="login.user">E-mail nebo jméno</label>
-      </div>
-      <div class="field">
-        <input type="password" id="password" placeholder=" " autocomplete="current-password" required>
-        <label for="password" data-i18n="login.pass">Heslo</label>
-      </div>
-      <p id="loginError" role="alert" style="color:#e30000;font-size:14px;margin:4px 0 0;display:none"></p>
-      <button type="submit" class="btn btn-block" data-i18n="login.btn">Pokračovat</button>
-    </form>
+    <p id="loginError" role="alert" style="color:#e30000;font-size:14px;display:none"></p>
+    <a class="btn btn-block" href="/api/memehub-login">Přihlásit se pomocí MemeHubu</a>
 
-    <div class="divider" data-i18n="or">nebo</div>
-    <div class="auth-foot"><a href="register.html" data-i18n="login.create">Vytvořit účet</a></div>
   </main>
 
   <script src="i18n.js"></script>
   <script src="script.js"></script>
   <script>
-    /* =========================================================
-       PŘIHLÁŠENÍ
-       Používá I1B.auth.login() ze script.js:
-         • FIREBASE_ENABLED = false → původní účty (DEFAULT_USERS / Admin Panel), funguje hned
-         • FIREBASE_ENABLED = true  → Firebase Authentication (e-mail + heslo)
-       Firebase zapneš ve script.js (viz komentář úplně nahoře), zde nic upravovat nemusíš.
-       ========================================================= */
-    var form = document.getElementById('loginForm');
-    var chyba = document.getElementById('loginError');
-    var btn = form.querySelector('button[type="submit"]');
-
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      chyba.style.display = 'none';
-      btn.disabled = true;
-      I1B.auth.login(document.getElementById('email').value, document.getElementById('password').value)
-        .then(function (u) {
-          I1B.auth.saveSession(u);
-          window.location.href = 'dashboard.html';
-        })
-        .catch(function (err) {
-          chyba.textContent = I1B.auth.errorText(err);
-          chyba.style.display = 'block';
-          btn.disabled = false;
-        });
-    });
+    var m = { state: 'Neplatný stav přihlášení, zkus to znovu.', approval: 'Aplikace zatím není schválena v MemeHubu.', token: 'Přihlášení selhalo, zkus to znovu.' };
+    var e = new URLSearchParams(location.search).get('err'), p = document.getElementById('loginError');
+    if (e) { p.textContent = m[e] || m.token; p.style.display = 'block'; }
   </script>
 </body>
 </html>

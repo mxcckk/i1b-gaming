@@ -1,12 +1,21 @@
 /* =========================================================
    i1b-gaming – společný skript (všechny stránky)
-   Obsahuje: konfiguraci Firebase + Cloud Firestore, účty a role,
-   překlady, dark/light + motivy + měřítko, panel „Právě probíhá“,
+   Obsahuje: konfiguraci Firebase, účty a role, překlady,
+   dark/light + motivy + měřítko, panel „Právě probíhá“,
    Admin Panel, Nastavení, zvuk loga (Web Audio), animace.
    ========================================================= */
 
-var FIREBASE_ENABLED = true;
+/* #########################################################
+   ##  FIREBASE AUTHENTICATION  –  ZAPNUTÍ (2 ÚPRAVY)     ##
+   ##  1) Do firebaseConfig vlož své údaje z Firebase     ##
+   ##     Console (Project settings → Your apps → Web).   ##
+   ##  2) FIREBASE_ENABLED přepni na true.                ##
+   ##  Dokud je false, funguje původní přihlášení         ##
+   ##  (účty v DEFAULT_USERS níže / Admin Panel).         ##
+   ######################################################### */
+var FIREBASE_ENABLED = false;   /* ← KROK 2: změň na true */
 
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyBkz0q4t1JczWm1GA374Dyj510gs-i-L50",
   authDomain: "i1g-web.firebaseapp.com",
@@ -17,21 +26,25 @@ const firebaseConfig = {
   measurementId: "G-N23C4YRK6V"
 };
 
-/* E-maily, které po přihlášení přes Firebase dostanou roli admin (ostatní = user nebo role z Firestore) */
+/* E-maily, které po přihlášení přes Firebase dostanou roli admin (ostatní = user) */
 var FIREBASE_ADMIN_EMAILS = ["admin@i1b.cz", "nlmadmax@gmail.com"];
 
 var FIREBASE_SDK_VERSION = "10.14.1";
 
 /* =========================================================
-   VÝCHOZÍ DATA (zobrazí se všem + lze je v Admin Panelu skrýt)
+   VÝCHOZÍ DATA (vidí je všichni návštěvníci)
    ========================================================= */
+/* Účty pro původní (lokální) přihlášení. Admin Panel může seznam měnit – ukládá se do localStorage. */
 var DEFAULT_USERS = [
   { jmeno: "Admin", email: "admin@i1b.cz", heslo: "admin123", role: "admin" },
-  { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  }
+  { jmeno: "Test",  email: "test@i1b.cz",  heslo: "test123",  role: "user"  },
+  { id:"CisKJIDbb8dgPbp3NQ3B4J0iT3B3", jmeno: "AdminFire", email: "admin@i1b.cz", heslo: "", role: "admin" },
+  { id:"1UDwBT0v21ZVON56BngGoxbk8F83", jmeno: ".mxcck", email: "nlmadmax@gmail.com", heslo: "", role: "admin" }
 ];
 
 /* Výchozí položky panelu „Právě probíhá“ a karty „Nejnovější“.
-   kind: news | project | event | tournament      status: live | soon | ended */
+   kind: news | project | event | tournament      status: live | soon | ended
+   Uprav nebo smaž podle potřeby. Položky přidané v Admin Panelu se přidají nad ně. */
 var DEFAULT_FEED = [
   { id: "d1", kind: "event", status: "live", ts: 4,
     title: "Herní večer", titleEn: "Game night",
@@ -70,9 +83,6 @@ var DEFAULT_FEED = [
   function lang() { return root.getAttribute('lang') === 'en' ? 'en' : 'cs'; }
   function L(cs, en) { return lang() === 'en' ? en : cs; }
   function uid() { return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function isStaticAdmin(email) {
-    return FIREBASE_ADMIN_EMAILS.some(function (e) { return String(e).toLowerCase() === String(email || '').toLowerCase(); });
-  }
 
   var toast = document.getElementById('toast'), toastTimer;
   function showToast(msg) {
@@ -82,7 +92,7 @@ var DEFAULT_FEED = [
   }
 
   /* ---------- 0) Překlady CZ / EN (slovník je v i18n.js) ---------- */
-  var i18nCache = new WeakMap();
+  var i18nCache = new WeakMap();   /* pamatuje si původní české texty */
   function dict() { return (window.I1B_I18N && window.I1B_I18N.en) || {}; }
   function applyI18n() {
     var en = lang() === 'en', d = dict();
@@ -119,7 +129,7 @@ var DEFAULT_FEED = [
     return Promise.resolve({ jmeno: nalezen.jmeno, email: nalezen.email, role: nalezen.role });
   }
 
-  /* ---------- 1b) Firebase Authentication + Cloud Firestore ---------- */
+  /* ---------- 1b) Firebase Authentication (SDK v10, modulárně, načítá se jen když je zapnuto) ---------- */
   function fbReady() {
     return FIREBASE_ENABLED === true && String(firebaseConfig.apiKey).indexOf('VLOZ') === -1;
   }
@@ -127,67 +137,18 @@ var DEFAULT_FEED = [
   function fbLoad() {
     if (!fbPromise) {
       var base = 'https://www.gstatic.com/firebasejs/' + FIREBASE_SDK_VERSION + '/';
-      fbPromise = Promise.all([
-        import(base + 'firebase-app.js'),
-        import(base + 'firebase-auth.js'),
-        import(base + 'firebase-firestore.js')
-      ]).then(function (m) {
+      fbPromise = Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js')]).then(function (m) {
         var app = m[0].initializeApp(firebaseConfig);
-        return {
-          appMod: m[0],
-          auth: m[1].getAuth(app),
-          a: m[1],
-          db: m[2].getFirestore(app),
-          fs: m[2]
-        };
+        return { auth: m[1].getAuth(app), a: m[1] };
       });
     }
     return fbPromise;
   }
-
-  /* Synchronizace uživatelského profilu a role ve Firestore (kolekce users/{uid}) */
-  function syncFirebaseUserDoc(f, u, customName) {
+  function fbUser(u) {
     var email = u.email || '';
-    var name = customName || u.displayName || email.split('@')[0];
-    var userRef = f.fs.doc(f.db, 'users', u.uid);
-
-    return f.fs.getDoc(userRef).then(function (snap) {
-      var role = isStaticAdmin(email) ? 'admin' : 'user';
-      if (snap.exists()) {
-        var data = snap.data() || {};
-        if (!isStaticAdmin(email) && data.role) role = data.role;
-        if (data.jmeno && !customName) name = data.jmeno;
-        if (data.role !== role || data.email !== email) {
-          f.fs.setDoc(userRef, { jmeno: name, email: email, role: role }, { merge: true }).catch(function () {});
-        }
-        return { uid: u.uid, jmeno: name, email: email, role: role };
-      }
-
-      /* Zkontroluje, zda admin účet předem nevytvořil v Admin Panelu podle e-mailu */
-      return f.fs.getDocs(f.fs.collection(f.db, 'users')).then(function (allSnap) {
-        var preDocId = null;
-        allSnap.forEach(function (d) {
-          var row = d.data() || {};
-          if (String(row.email || '').toLowerCase() === email.toLowerCase() && d.id !== u.uid) {
-            if (!isStaticAdmin(email) && row.role) role = row.role;
-            if (row.jmeno && !customName) name = row.jmeno;
-            preDocId = d.id;
-          }
-        });
-        return f.fs.setDoc(userRef, { jmeno: name, email: email, role: role }).then(function () {
-          if (preDocId) f.fs.deleteDoc(f.fs.doc(f.db, 'users', preDocId)).catch(function () {});
-          return { uid: u.uid, jmeno: name, email: email, role: role };
-        });
-      }).catch(function () {
-        return f.fs.setDoc(userRef, { jmeno: name, email: email, role: role }).catch(function () {}).then(function () {
-          return { uid: u.uid, jmeno: name, email: email, role: role };
-        });
-      });
-    }).catch(function () {
-      return { uid: u.uid, jmeno: name, email: email, role: isStaticAdmin(email) ? 'admin' : 'user' };
-    });
+    var admin = FIREBASE_ADMIN_EMAILS.some(function (e) { return String(e).toLowerCase() === email.toLowerCase(); });
+    return { jmeno: u.displayName || email.split('@')[0], email: email, role: admin ? 'admin' : 'user' };
   }
-
   function authErrorText(err) {
     var c = (err && err.code) || '';
     if (c === 'local/bad-credentials' || c === 'auth/invalid-credential' || c === 'auth/wrong-password' || c === 'auth/user-not-found')
@@ -203,21 +164,17 @@ var DEFAULT_FEED = [
   var auth = {
     firebase: fbReady,
     errorText: authErrorText,
+    /* přihlášení: Firebase (pokud zapnuto) jinak původní lokální účty */
     login: function (id, pass) {
       if (!fbReady()) return localLogin(id, pass);
-      return fbLoad().then(function (f) {
-        return f.a.signInWithEmailAndPassword(f.auth, String(id).trim(), pass).then(function (cred) {
-          return syncFirebaseUserDoc(f, cred.user);
-        });
-      });
+      return fbLoad().then(function (f) { return f.a.signInWithEmailAndPassword(f.auth, String(id).trim(), pass); })
+        .then(function (cred) { return fbUser(cred.user); });
     },
+    /* registrace: pouze Firebase (bez něj registrace jen odešle e-mail správci přes FormSubmit) */
     register: function (name, nick, email, pass) {
       return fbLoad().then(function (f) {
-        var displayName = nick || name;
         return f.a.createUserWithEmailAndPassword(f.auth, String(email).trim(), pass).then(function (cred) {
-          return f.a.updateProfile(cred.user, { displayName: displayName }).then(function () {
-            return syncFirebaseUserDoc(f, cred.user, displayName);
-          });
+          return f.a.updateProfile(cred.user, { displayName: nick || name }).then(function () { return fbUser(cred.user); });
         });
       });
     },
@@ -225,7 +182,7 @@ var DEFAULT_FEED = [
       if (!fbReady()) return Promise.resolve();
       return fbLoad().then(function (f) { return f.a.signOut(f.auth); }).catch(function () {});
     },
-    saveSession: function (u) { writeJSON('currentUser', { uid: u.uid || '', jmeno: u.jmeno, email: u.email, role: u.role }); }
+    saveSession: function (u) { writeJSON('currentUser', { jmeno: u.jmeno, email: u.email, role: u.role }); }
   };
 
   /* ---------- 1c) Přihlášený uživatel, ochrana stránek, role ---------- */
@@ -235,12 +192,14 @@ var DEFAULT_FEED = [
     window.location.replace('index.html');
     return;
   }
+  /* Synchronizace role s lokálním seznamem účtů (admin ji mohl změnit) */
   if (user && !fbReady()) {
     var rec = getUsers().filter(function (u) { return String(u.email).toLowerCase() === String(user.email).toLowerCase(); })[0];
     if (rec && rec.role !== user.role) { user.role = rec.role; writeJSON('currentUser', user); }
   }
   root.classList.toggle('is-admin', !!(user && user.role === 'admin'));
 
+  /* Admin Panel: běžný uživatel se vrací na dashboard */
   if (body.hasAttribute('data-admin-page') && !(user && user.role === 'admin')) {
     window.location.replace('dashboard.html');
     return;
@@ -265,19 +224,19 @@ var DEFAULT_FEED = [
       if (audioCtx.state === 'suspended') audioCtx.resume();
       var t = audioCtx.currentTime;
 
-      var master = audioCtx.createGain();
+      var master = audioCtx.createGain();           /* obálka hlasitosti: rychlý nástup, krátké „trouby“ */
       master.gain.setValueAtTime(0.0001, t);
       master.gain.exponentialRampToValueAtTime(0.55, t + 0.012);
       master.gain.setValueAtTime(0.55, t + 0.1);
       master.gain.exponentialRampToValueAtTime(0.0001, t + 0.21);
 
-      var lp = audioCtx.createBiquadFilter();
+      var lp = audioCtx.createBiquadFilter();       /* změkčí hranatý tón na gumový pískací „boop“ */
       lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 3;
 
       [['square', 1], ['sawtooth', 1.007], ['triangle', 2]].forEach(function (cfg, i) {
         var o = audioCtx.createOscillator(), g = audioCtx.createGain();
         o.type = cfg[0];
-        o.frequency.setValueAtTime(300 * cfg[1], t);
+        o.frequency.setValueAtTime(300 * cfg[1], t);                    /* vzestupný „pískací“ nájezd */
         o.frequency.exponentialRampToValueAtTime(610 * cfg[1], t + 0.045);
         o.frequency.linearRampToValueAtTime(560 * cfg[1], t + 0.21);
         g.gain.value = i === 2 ? 0.18 : 0.5;
@@ -296,7 +255,7 @@ var DEFAULT_FEED = [
       if (!href || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       var here = /dashboard\.html$/.test(location.pathname) && href === 'dashboard.html';
       if (here) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-      if (played) { e.preventDefault(); setTimeout(function () { window.location.href = href; }, 260); }
+      if (played) { e.preventDefault(); setTimeout(function () { window.location.href = href; }, 260); }   /* nechá zvuk doznít */
     });
   });
 
@@ -305,11 +264,11 @@ var DEFAULT_FEED = [
   var BG = { light: '#ffffff', dark: '#000000' };
   var darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
-  function applyTheme(t) {
+  function applyTheme(t) {                       /* t = light | dark (vyhodnocený režim) */
     root.setAttribute('data-theme', t);
     if (themeBtn) themeBtn.setAttribute('aria-label', t === 'dark' ? L('Přepnout na světlý režim', 'Switch to light mode') : L('Přepnout na tmavý režim', 'Switch to dark mode'));
   }
-  function setMode(mode) {
+  function setMode(mode) {                       /* mode = light | dark | auto */
     store('theme', mode);
     applyTheme(mode === 'auto' ? (darkMQ && darkMQ.matches ? 'dark' : 'light') : mode);
   }
@@ -321,7 +280,7 @@ var DEFAULT_FEED = [
   if (themeBtn) themeBtn.addEventListener('click', function (e) {
     var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     var rect = themeBtn.getBoundingClientRect();
-    var x = e.detail === 0 ? rect.left + rect.width / 2 : e.clientX;
+    var x = e.detail === 0 ? rect.left + rect.width / 2 : e.clientX;   /* e.detail 0 = ovládání klávesnicí */
     var y = e.detail === 0 ? rect.top + rect.height / 2 : e.clientY;
     var r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     var from = 'circle(0px at ' + x + 'px ' + y + 'px)';
@@ -374,6 +333,7 @@ var DEFAULT_FEED = [
   var io = null;
   function collectReveal() {
     items = [].slice.call(document.querySelectorAll('[data-reveal]'));
+    /* Stagger: zpoždění podle pořadí uvnitř kontejneru [data-stagger] (max. 4 kroky) */
     document.querySelectorAll('[data-stagger]').forEach(function (parent) {
       [].slice.call(parent.children).filter(function (n) { return n.hasAttribute('data-reveal'); })
         .forEach(function (n, i) { n.style.setProperty('--d', (i % 4) * 90 + 'ms'); });
@@ -402,18 +362,14 @@ var DEFAULT_FEED = [
   }
   if (animBtn) animBtn.addEventListener('click', function () { setAnim(!root.classList.contains('anim-on'), true); syncSettingsUI(); });
 
-  /* ---------- 6) Globální feed novinek / událostí (Firestore + výchozí) ---------- */
+  /* ---------- 6) Feed novinek / událostí (panel „Právě probíhá“ + karta „Nejnovější“) ---------- */
   var KIND = { news: ['Novinka', 'News'], project: ['Projekt', 'Project'], event: ['Událost', 'Event'], tournament: ['Turnaj', 'Tournament'] };
   var STATUS = { live: ['Probíhá', 'Live'], soon: ['Brzy', 'Soon'], ended: ['Ukončeno', 'Ended'] };
 
-  var remoteFeed = [];
-  var remoteHidden = [];
-  var remoteUsers = [];
-
   function getFeed() {
-    var hidden = fbReady() ? remoteHidden : readJSON('i1b_feed_hidden', []);
-    var custom = fbReady() ? remoteFeed : readJSON('i1b_feed', []);
-    return custom.concat(DEFAULT_FEED).filter(function (i) { return hidden.indexOf(i.id) === -1; })
+    var hidden = readJSON('i1b_feed_hidden', []);
+    var local = readJSON('i1b_feed', []);
+    return local.concat(DEFAULT_FEED).filter(function (i) { return hidden.indexOf(i.id) === -1; })
       .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
   }
   function pick(item, f) { return (lang() === 'en' && item[f + 'En']) ? item[f + 'En'] : (item[f] || ''); }
@@ -423,7 +379,7 @@ var DEFAULT_FEED = [
   function renderHero() {
     if (!heroNews) return;
     var list = getFeed().filter(function (i) { return i.kind === 'news' || i.kind === 'project'; }).slice(0, 3);
-    if (!list.length) return;
+    if (!list.length) return;                 /* nic dynamického → zůstanou statické ukázky v HTML */
     heroNews.textContent = '';
     list.forEach(function (i) {
       var a = el('article', 'news-item');
@@ -433,9 +389,6 @@ var DEFAULT_FEED = [
       if (pick(i, 'desc')) a.appendChild(el('p', null, pick(i, 'desc')));
       heroNews.appendChild(a);
     });
-    collectReveal();
-    if (root.classList.contains('anim-on')) startObserving();
-    else items.forEach(function (n) { n.classList.add('is-visible'); });
   }
 
   var drawer = document.getElementById('drawer'), drawerTab = document.getElementById('drawerTab');
@@ -483,70 +436,12 @@ var DEFAULT_FEED = [
     if (greeting && user && user.jmeno) greeting.textContent = L('Vítej zpět, ', 'Welcome back, ') + user.jmeno + '.';
   }
 
+  /* Okamžité propsání změn z Admin Panelu otevřeného v jiné záložce */
   window.addEventListener('storage', function (e) {
-    if (e.key && e.key.indexOf('i1b_feed') === 0) { renderDrawer(); renderHero(); }
+    if (e.key && e.key.indexOf('i1b_feed') === 0) { renderDrawer(); }
   });
 
   function refreshDynamic() { renderGreeting(); renderHero(); renderDrawer(); if (window.__renderAdmin) window.__renderAdmin(); }
-
-  /* ---------- 6b) Živé napojení na Cloud Firestore ---------- */
-  if (fbReady()) {
-    fbLoad().then(function (f) {
-      /* 1) Živá synchronizace panelu „Právě probíhá“ a novinek pro všechny návštěvníky */
-      f.fs.onSnapshot(f.fs.collection(f.db, 'feed'), function (snap) {
-        var list = [], hidden = [];
-        snap.forEach(function (d) {
-          var data = d.data() || {};
-          if (data.hiddenId) {
-            hidden.push(data.hiddenId);
-          } else {
-            data.id = d.id;
-            data._custom = true;
-            list.push(data);
-          }
-        });
-        remoteFeed = list;
-        remoteHidden = hidden;
-        refreshDynamic();
-      }, function (err) {
-        console.warn('Firestore feed read error:', err);
-      });
-
-      /* 2) Sledování přihlášení + živá synchronizace rolí a uživatelů */
-      f.a.onAuthStateChanged(f.auth, function (fbU) {
-        if (!fbU) return;
-        syncFirebaseUserDoc(f, fbU).then(function (synced) {
-          if (user && (user.role !== synced.role || user.jmeno !== synced.jmeno || !user.uid)) {
-            user = synced;
-            auth.saveSession(user);
-            root.classList.toggle('is-admin', user.role === 'admin');
-            renderGreeting();
-          }
-        });
-
-        if (body.hasAttribute('data-admin-page')) {
-          f.fs.onSnapshot(f.fs.collection(f.db, 'users'), function (snap) {
-            var uList = [];
-            snap.forEach(function (d) {
-              var data = d.data() || {};
-              uList.push({
-                id: d.id,
-                jmeno: data.jmeno || (data.email ? data.email.split('@')[0] : 'Uživatel'),
-                email: data.email || '',
-                role: data.role || 'user'
-              });
-            });
-            remoteUsers = uList;
-            if (window.__renderAdmin) window.__renderAdmin();
-          }, function (err) {
-            console.warn('Firestore users read error:', err);
-          });
-        }
-      });
-    }).catch(function (err) {
-      console.warn('Firebase init error:', err);
-    });
-  }
 
   /* ---------- 7) Kopírování kontaktu do schránky ---------- */
   function copyText(text) {
@@ -613,7 +508,7 @@ var DEFAULT_FEED = [
 
     var resetBtn = document.getElementById('resetSettings'), resetTimer;
     resetBtn.addEventListener('click', function () {
-      if (!resetBtn.getAttribute('data-armed')) {
+      if (!resetBtn.getAttribute('data-armed')) {                       /* první klik = potvrzení */
         resetBtn.setAttribute('data-armed', '1');
         resetBtn.textContent = L('Klikni znovu pro potvrzení', 'Click again to confirm');
         resetTimer = setTimeout(function () { resetBtn.removeAttribute('data-armed'); resetBtn.textContent = L('Obnovit výchozí', 'Reset to defaults'); }, 3500);
@@ -628,124 +523,77 @@ var DEFAULT_FEED = [
     syncSettingsUI();
   }
 
-  /* ---------- 9) Admin Panel (globální zápis do Firestore + lokální fallback) ---------- */
+  /* ---------- 9) Admin Panel ---------- */
   if (body.hasAttribute('data-admin-page')) {
     var $ = function (id) { return document.getElementById(id); };
 
     var renderFeedAdmin = function () {
       var box = $('feedList'); box.textContent = '';
-      var hidden = fbReady() ? remoteHidden : readJSON('i1b_feed_hidden', []);
-      var custom = fbReady() ? remoteFeed : readJSON('i1b_feed', []);
+      var hidden = readJSON('i1b_feed_hidden', []);
+      var local = readJSON('i1b_feed', []);
       var all = getFeed();
       if (!all.length) box.appendChild(el('p', 'empty', L('Zatím žádné položky.', 'No items yet.')));
       all.forEach(function (i) {
-        var isCustom = custom.some(function (l) { return l.id === i.id; });
+        var isLocal = local.some(function (l) { return l.id === i.id; });
         var row = el('div', 'arow');
         var main = el('div', 'arow-main');
         var b = el('div', 'badges');
         b.appendChild(badge('kind', KIND[i.kind] || KIND.event));
         b.appendChild(badge(i.status, STATUS[i.status] || STATUS.live));
-        if (!isCustom) b.appendChild(el('span', 'badge ended', L('výchozí (v kódu)', 'default (in code)')));
+        if (!isLocal) b.appendChild(el('span', 'badge ended', L('výchozí (v kódu)', 'default (in code)')));
         main.appendChild(b);
         main.appendChild(el('h4', null, i.title));
         if (i.desc) main.appendChild(el('p', null, i.desc));
         row.appendChild(main);
 
         var tools = el('div', 'arow-tools');
-        if (isCustom) {
+        if (isLocal) {                                                   /* stav jde měnit jen u vlastních položek */
           var sel = el('select', 'sel sel-s');
           sel.setAttribute('aria-label', L('Stav', 'Status'));
           Object.keys(STATUS).forEach(function (k) {
             var o = el('option', null, L(STATUS[k][0], STATUS[k][1])); o.value = k; if (k === i.status) o.selected = true; sel.appendChild(o);
           });
           sel.addEventListener('change', function () {
-            if (fbReady()) {
-              fbLoad().then(function (f) {
-                return f.fs.updateDoc(f.fs.doc(f.db, 'feed', i.id), { status: sel.value });
-              }).then(function () { showToast(L('Uloženo globálně', 'Saved globally')); })
-                .catch(function (err) { showToast(L('Chyba zápisu: ', 'Write error: ') + (err.code || err.message)); });
-            } else {
-              var arr = readJSON('i1b_feed', []);
-              arr.forEach(function (x) { if (x.id === i.id) x.status = sel.value; });
-              writeJSON('i1b_feed', arr); renderFeedAdmin(); showToast(L('Uloženo', 'Saved'));
-            }
+            var arr = readJSON('i1b_feed', []);
+            arr.forEach(function (x) { if (x.id === i.id) x.status = sel.value; });
+            writeJSON('i1b_feed', arr); renderFeedAdmin(); showToast(L('Uloženo', 'Saved'));
           });
           tools.appendChild(sel);
         }
-        var del = el('button', 'btn btn-small btn-danger', isCustom ? L('Smazat', 'Delete') : L('Skrýt', 'Hide'));
+        var del = el('button', 'btn btn-small btn-danger', isLocal ? L('Smazat', 'Delete') : L('Skrýt', 'Hide'));
         del.type = 'button';
         del.addEventListener('click', function () {
-          if (fbReady()) {
-            fbLoad().then(function (f) {
-              if (isCustom) return f.fs.deleteDoc(f.fs.doc(f.db, 'feed', i.id));
-              return f.fs.setDoc(f.fs.doc(f.db, 'feed', 'hide_' + i.id), { hiddenId: i.id });
-            }).then(function () { showToast(L('Odstraněno pro všechny', 'Removed for everyone')); })
-              .catch(function (err) { showToast(L('Chyba: ', 'Error: ') + (err.code || err.message)); });
-          } else {
-            if (isCustom) writeJSON('i1b_feed', readJSON('i1b_feed', []).filter(function (x) { return x.id !== i.id; }));
-            else { hidden.push(i.id); writeJSON('i1b_feed_hidden', hidden); }
-            renderFeedAdmin(); showToast(L('Odstraněno', 'Removed'));
-          }
+          if (isLocal) writeJSON('i1b_feed', readJSON('i1b_feed', []).filter(function (x) { return x.id !== i.id; }));
+          else { hidden.push(i.id); writeJSON('i1b_feed_hidden', hidden); }
+          renderFeedAdmin(); showToast(L('Odstraněno', 'Removed'));
         });
         tools.appendChild(del);
         row.appendChild(tools);
         box.appendChild(row);
       });
       var restore = $('feedRestore');
-      if (restore) restore.style.display = hidden.length ? '' : 'none';
+      if (restore) restore.style.display = readJSON('i1b_feed_hidden', []).length ? '' : 'none';
     };
 
     $('feedForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var title = $('afTitle').value.trim();
       if (!title) { $('afTitle').focus(); return; }
-      var item = {
-        ts: Date.now(),
-        kind: $('afKind').value,
-        status: $('afStatus').value,
-        title: title,
-        titleEn: $('afTitleEn').value.trim(),
-        desc: $('afDesc').value.trim(),
-        descEn: $('afDescEn').value.trim()
-      };
-      if (fbReady()) {
-        fbLoad().then(function (f) {
-          return f.fs.addDoc(f.fs.collection(f.db, 'feed'), item);
-        }).then(function () {
-          e.target.reset();
-          showToast(L('Zveřejněno pro všechny návštěvníky', 'Published for all visitors'));
-        }).catch(function (err) {
-          showToast(L('Chyba ukládání: ', 'Save error: ') + (err.code || err.message));
-        });
-      } else {
-        item.id = uid();
-        var arr = readJSON('i1b_feed', []);
-        arr.push(item);
-        writeJSON('i1b_feed', arr);
-        e.target.reset(); renderFeedAdmin();
-        showToast(L('Přidáno – hned je vidět na dashboardu', 'Added – visible on the dashboard right away'));
-      }
+      var arr = readJSON('i1b_feed', []);
+      arr.push({
+        id: uid(), ts: Date.now(), kind: $('afKind').value, status: $('afStatus').value,
+        title: title, titleEn: $('afTitleEn').value.trim(),
+        desc: $('afDesc').value.trim(), descEn: $('afDescEn').value.trim()
+      });
+      writeJSON('i1b_feed', arr);
+      e.target.reset(); renderFeedAdmin();
+      showToast(L('Přidáno – hned je vidět na dashboardu', 'Added – visible on the dashboard right away'));
     });
-
-    $('feedRestore').addEventListener('click', function () {
-      if (fbReady()) {
-        fbLoad().then(function (f) {
-          return Promise.all(remoteHidden.map(function (hid) {
-            return f.fs.deleteDoc(f.fs.doc(f.db, 'feed', 'hide_' + hid));
-          }));
-        }).then(function () { showToast(L('Výchozí položky obnoveny', 'Default items restored')); });
-      } else {
-        writeJSON('i1b_feed_hidden', []); renderFeedAdmin();
-      }
-    });
+    $('feedRestore').addEventListener('click', function () { writeJSON('i1b_feed_hidden', []); renderFeedAdmin(); });
 
     var renderUsersAdmin = function () {
       var box = $('userList'); box.textContent = '';
-      var users = fbReady() ? remoteUsers : getUsers();
-      if (!users.length) {
-        box.appendChild(el('p', 'empty', L('Načítám uživatele z databáze…', 'Loading users from database…')));
-        return;
-      }
+      var users = getUsers();
       users.forEach(function (u, idx) {
         var me = user && String(u.email).toLowerCase() === String(user.email).toLowerCase();
         var row = el('div', 'arow');
@@ -758,30 +606,16 @@ var DEFAULT_FEED = [
         sel.setAttribute('aria-label', L('Role', 'Role'));
         ['user', 'admin'].forEach(function (r) { var o = el('option', null, r); o.value = r; if (r === u.role) o.selected = true; sel.appendChild(o); });
         sel.addEventListener('change', function () {
+          var list = getUsers();
           if (me) { sel.value = u.role; showToast(L('Nemůžeš změnit roli sám sobě.', 'You cannot change your own role.')); return; }
-          if (fbReady()) {
-            fbLoad().then(function (f) {
-              return f.fs.updateDoc(f.fs.doc(f.db, 'users', u.id), { role: sel.value });
-            }).then(function () { showToast(L('Role změněna globálně', 'Role updated globally')); })
-              .catch(function (err) { sel.value = u.role; showToast(L('Chyba: ', 'Error: ') + (err.code || err.message)); });
-          } else {
-            var list = getUsers();
-            list[idx].role = sel.value; saveUsers(list); renderUsersAdmin(); showToast(L('Role změněna', 'Role changed'));
-          }
+          list[idx].role = sel.value; saveUsers(list); renderUsersAdmin(); showToast(L('Role změněna', 'Role changed'));
         });
         tools.appendChild(sel);
         var del = el('button', 'btn btn-small btn-danger', L('Smazat', 'Delete'));
         del.type = 'button';
         del.addEventListener('click', function () {
           if (me) { showToast(L('Nemůžeš smazat sám sebe.', 'You cannot delete yourself.')); return; }
-          if (fbReady()) {
-            fbLoad().then(function (f) {
-              return f.fs.deleteDoc(f.fs.doc(f.db, 'users', u.id));
-            }).then(function () { showToast(L('Účet odebrán z databáze', 'Account removed from database')); })
-              .catch(function (err) { showToast(L('Chyba: ', 'Error: ') + (err.code || err.message)); });
-          } else {
-            var list = getUsers(); list.splice(idx, 1); saveUsers(list); renderUsersAdmin(); showToast(L('Účet smazán', 'Account deleted'));
-          }
+          var list = getUsers(); list.splice(idx, 1); saveUsers(list); renderUsersAdmin(); showToast(L('Účet smazán', 'Account deleted'));
         });
         tools.appendChild(del);
         row.appendChild(tools);
@@ -791,54 +625,27 @@ var DEFAULT_FEED = [
 
     $('userForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var name = $('auName').value.trim(), email = $('auEmail').value.trim(), pass = $('auPass').value, role = $('auRole').value;
-      if (!name || !email) return;
-
-      if (fbReady()) {
-        fbLoad().then(function (f) {
-          if (pass && pass.length >= 6) {
-            /* Vytvoří účet přímo ve Firebase Auth přes dočasnou instanci, aby neodhlásil admina */
-            var secApp = f.appMod.initializeApp(firebaseConfig, 'sec_' + Date.now());
-            var secAuth = f.a.getAuth(secApp);
-            return f.a.createUserWithEmailAndPassword(secAuth, email, pass).then(function (cred) {
-              return f.a.updateProfile(cred.user, { displayName: name }).then(function () {
-                return f.fs.setDoc(f.fs.doc(f.db, 'users', cred.user.uid), { jmeno: name, email: email, role: role });
-              });
-            }).finally(function () {
-              f.appMod.deleteApp(secApp).catch(function () {});
-            });
-          } else {
-            return f.fs.addDoc(f.fs.collection(f.db, 'users'), { jmeno: name, email: email, role: role });
-          }
-        }).then(function () {
-          e.target.reset();
-          showToast(L('Účet přidán do Firebase', 'Account added to Firebase'));
-        }).catch(function (err) {
-          showToast(authErrorText(err));
-        });
-      } else {
-        var list = getUsers();
-        if (list.some(function (u) { return u.email.toLowerCase() === email.toLowerCase(); })) {
-          showToast(L('Tento e-mail už existuje.', 'This e-mail already exists.'));
-          return;
-        }
-        list.push({ id: uid(), jmeno: name, email: email, heslo: pass || 'heslo123', role: role });
-        saveUsers(list);
-        e.target.reset();
-        renderUsersAdmin();
-        showToast(L('Účet přidán', 'Account added'));
-      }
+      var name = $('auName').value.trim(), email = $('auEmail').value.trim(), pass = $('auPass').value;
+      if (!name || !email || !pass) return;
+      var list = getUsers();
+      var dup = list.some(function (u) { return u.email.toLowerCase() === email.toLowerCase() || u.jmeno.toLowerCase() === name.toLowerCase(); });
+      if (dup) { showToast(L('Takový účet už existuje.', 'That account already exists.')); return; }
+      list.push({ jmeno: name, email: email, heslo: pass, role: $('auRole').value });
+      saveUsers(list); e.target.reset(); renderUsersAdmin(); showToast(L('Účet přidán', 'Account added'));
     });
 
     window.__renderAdmin = function () { renderFeedAdmin(); renderUsersAdmin(); };
   }
 
-  /* ---------- 10) Spuštění při načtení stránky ---------- */
+  /* ---------- Start ---------- */
   applyI18n();
-  refreshDynamic();
+  renderGreeting();
+  renderHero();
+  renderDrawer();
+  if (window.__renderAdmin) window.__renderAdmin();
   collectReveal();
   setAnim(root.classList.contains('anim-on'), false);
 
-  window.I1B = { auth: auth, honk: honk };
+  window.I1B = { auth: auth, L: L, getUsers: getUsers, applyI18n: applyI18n, honk: honk, showToast: showToast };
   window.__i1bReady = true;
 })();

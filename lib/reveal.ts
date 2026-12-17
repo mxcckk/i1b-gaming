@@ -5,14 +5,6 @@
 const REVEAL = '[data-reveal]';
 const SAFETY_MS = 1600;
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
 export function revealAll(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>(REVEAL).forEach((node) => node.classList.add('is-visible'));
 }
@@ -36,7 +28,8 @@ function applyStagger(node: HTMLElement): void {
 export function initReveal(): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+  // Only the page's own Animace switch controls motion, not the system setting.
+  if (!('IntersectionObserver' in window)) {
     revealAll();
     return () => {};
   }
